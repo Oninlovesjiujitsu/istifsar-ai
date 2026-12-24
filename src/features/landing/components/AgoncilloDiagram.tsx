@@ -26,16 +26,21 @@ export default function AgoncilloDiagram({
     () => {
       if (!figureRef.current) return;
 
+      let enteredSync = false;
+
       const st = ScrollTrigger.create({
         trigger: figureRef.current,
         start: 'top 80%',
         once: true,
-        onEnter: () => setHasEntered(true),
+        onEnter: () => {
+          enteredSync = true;
+          setHasEntered(true);
+        },
       });
 
       const mm = gsap.matchMedia();
       mm.add(MOTION_QUERY, () => {
-        if (hasEntered) return;
+        if (enteredSync) return;
         const paths = svgRef.current?.querySelectorAll<SVGGeometryElement>('[data-draw]');
         const nodes = svgRef.current?.querySelectorAll<SVGGElement>('[data-node]');
         if (paths && paths.length > 0) gsap.set(paths, { drawSVG: '0%' });
@@ -132,9 +137,9 @@ export default function AgoncilloDiagram({
             {/* Gate line */}
             <line
               data-draw
-              x1="280"
+              x1="292"
               y1="32"
-              x2="280"
+              x2="292"
               y2="308"
               stroke="#593830"
               strokeWidth="1.25"
@@ -142,7 +147,7 @@ export default function AgoncilloDiagram({
             />
             <g data-node>
               <text
-                x="280"
+                x="292"
                 y="24"
                 textAnchor="middle"
                 fill="#593830"
@@ -156,14 +161,14 @@ export default function AgoncilloDiagram({
             {/* Verified source paths crossing the gate */}
             <path
               data-draw
-              d="M 116 92 C 190 92, 220 120, 354 120"
+              d="M 140 92 C 208 92, 234 120, 360 120"
               fill="none"
               stroke="#593830"
               strokeWidth="1.5"
             />
             <path
               data-draw
-              d="M 116 156 C 190 156, 220 120, 354 120"
+              d="M 140 156 C 208 156, 234 120, 360 120"
               fill="none"
               stroke="#593830"
               strokeWidth="1.5"
@@ -172,7 +177,7 @@ export default function AgoncilloDiagram({
             {/* Ungrounded path halted at the gate */}
             <path
               data-draw
-              d="M 116 244 L 270 244"
+              d="M 140 244 L 282 244"
               fill="none"
               stroke="#9e3f35"
               strokeWidth="1.25"
@@ -180,7 +185,7 @@ export default function AgoncilloDiagram({
             />
             <path
               data-draw
-              d="M 264 238 L 276 250 M 276 238 L 264 250"
+              d="M 276 238 L 288 250 M 288 238 L 276 250"
               fill="none"
               stroke="#9e3f35"
               strokeWidth="1.5"
@@ -188,31 +193,31 @@ export default function AgoncilloDiagram({
 
             {/* Source nodes (left) */}
             <g data-node>
-              <circle cx="108" cy="92" r="5" fill="#593830" />
-              <text x="96" y="96" textAnchor="end" fill="#2b2521" className="font-sans" fontSize="12">
+              <circle cx="132" cy="92" r="5" fill="#593830" />
+              <text x="120" y="96" textAnchor="end" fill="#2b2521" className="font-sans" fontSize="12">
                 Primary text
               </text>
-              <text x="96" y="111" textAnchor="end" fill="#6f655d" className="font-mono" fontSize="10">
+              <text x="120" y="111" textAnchor="end" fill="#6f655d" className="font-mono" fontSize="10">
                 score 0.84
               </text>
             </g>
 
             <g data-node>
-              <circle cx="108" cy="156" r="5" fill="#593830" />
-              <text x="96" y="160" textAnchor="end" fill="#2b2521" className="font-sans" fontSize="12">
+              <circle cx="132" cy="156" r="5" fill="#593830" />
+              <text x="120" y="160" textAnchor="end" fill="#2b2521" className="font-sans" fontSize="12">
                 Historian work
               </text>
-              <text x="96" y="175" textAnchor="end" fill="#6f655d" className="font-mono" fontSize="10">
+              <text x="120" y="175" textAnchor="end" fill="#6f655d" className="font-mono" fontSize="10">
                 score 0.79
               </text>
             </g>
 
             <g data-node>
-              <circle cx="108" cy="244" r="4.5" fill="none" stroke="#9e3f35" strokeWidth="1.5" />
-              <text x="96" y="248" textAnchor="end" fill="#6f655d" className="font-sans" fontSize="12">
+              <circle cx="132" cy="244" r="4.5" fill="none" stroke="#9e3f35" strokeWidth="1.5" />
+              <text x="120" y="248" textAnchor="end" fill="#6f655d" className="font-sans" fontSize="12">
                 Unverified claim
               </text>
-              <text x="96" y="263" textAnchor="end" fill="#9e3f35" className="font-mono" fontSize="10">
+              <text x="120" y="263" textAnchor="end" fill="#9e3f35" className="font-mono" fontSize="10">
                 score 0.41
               </text>
             </g>
@@ -220,25 +225,25 @@ export default function AgoncilloDiagram({
             {/* Synthesis node (right) */}
             <g data-node>
               <rect
-                x="356"
+                x="362"
                 y="92"
-                width="136"
+                width="134"
                 height="56"
                 rx="8"
                 fill="#f7f2e7"
                 stroke="#593830"
                 strokeWidth="1.25"
               />
-              <text x="424" y="116" textAnchor="middle" fill="#2b2521" className="font-serif" fontSize="13">
+              <text x="429" y="116" textAnchor="middle" fill="#2b2521" className="font-serif" fontSize="13">
                 Grounded answer
               </text>
-              <text x="424" y="133" textAnchor="middle" fill="#6f655d" className="font-mono" fontSize="10">
+              <text x="429" y="133" textAnchor="middle" fill="#6f655d" className="font-mono" fontSize="10">
                 cited to page
               </text>
             </g>
 
             <g data-node>
-              <text x="300" y="248" fill="#9e3f35" className="font-mono" fontSize="10.5">
+              <text x="308" y="248" fill="#9e3f35" className="font-mono" fontSize="10.5">
                 Withheld · gap logged
               </text>
             </g>
@@ -250,14 +255,14 @@ export default function AgoncilloDiagram({
             {/* Branches from Tejeros event node */}
             <path
               data-draw
-              d="M 260 88 C 260 135, 136 125, 136 184"
+              d="M 260 88 C 260 135, 124 125, 124 184"
               fill="none"
               stroke="#4d6145"
               strokeWidth="1.5"
             />
             <path
               data-draw
-              d="M 260 88 C 260 135, 384 125, 384 184"
+              d="M 260 88 C 260 135, 396 125, 396 184"
               fill="none"
               stroke="#9e3f35"
               strokeWidth="1.5"
@@ -266,9 +271,9 @@ export default function AgoncilloDiagram({
             {/* Contradicts bridge */}
             <line
               data-draw
-              x1="196"
+              x1="212"
               y1="216"
-              x2="324"
+              x2="308"
               y2="216"
               stroke="#7a6f66"
               strokeWidth="1.25"
@@ -298,19 +303,19 @@ export default function AgoncilloDiagram({
             {/* Agoncillo Node */}
             <g data-node>
               <rect
-                x="56"
+                x="36"
                 y="186"
-                width="140"
+                width="176"
                 height="62"
                 rx="8"
                 fill="#f7f2e7"
                 stroke="#4d6145"
                 strokeWidth="1.25"
               />
-              <text x="126" y="210" textAnchor="middle" fill="#2b2521" className="font-serif" fontSize="13">
+              <text x="124" y="210" textAnchor="middle" fill="#2b2521" className="font-serif" fontSize="13">
                 Agoncillo
               </text>
-              <text x="126" y="227" textAnchor="middle" fill="#4d6145" className="font-mono" fontSize="10">
+              <text x="124" y="227" textAnchor="middle" fill="#4d6145" className="font-mono" fontSize="10">
                 Revolt of the Masses (1956)
               </text>
             </g>
@@ -318,19 +323,19 @@ export default function AgoncilloDiagram({
             {/* Alvarez Node */}
             <g data-node>
               <rect
-                x="324"
+                x="308"
                 y="186"
-                width="140"
+                width="176"
                 height="62"
                 rx="8"
                 fill="#f7f2e7"
                 stroke="#9e3f35"
                 strokeWidth="1.25"
               />
-              <text x="394" y="210" textAnchor="middle" fill="#2b2521" className="font-serif" fontSize="13">
+              <text x="396" y="210" textAnchor="middle" fill="#2b2521" className="font-serif" fontSize="13">
                 Alvarez
               </text>
-              <text x="394" y="227" textAnchor="middle" fill="#9e3f35" className="font-mono" fontSize="10">
+              <text x="396" y="227" textAnchor="middle" fill="#9e3f35" className="font-mono" fontSize="10">
                 Memoirs (1927)
               </text>
             </g>

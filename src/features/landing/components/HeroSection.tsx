@@ -84,7 +84,7 @@ export default function HeroSection() {
 
           <p
             data-hero-enter
-            className="mt-5 font-sans text-base sm:text-lg text-muted-foreground leading-relaxed max-w-[36rem]"
+            className="mt-5 font-sans text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl"
           >
             Istifsar traverses published historian works, maps competing archival claims, and cites every answer to the page.
           </p>

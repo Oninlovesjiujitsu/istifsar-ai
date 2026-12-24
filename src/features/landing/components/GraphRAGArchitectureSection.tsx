@@ -52,11 +52,11 @@ const steps = [
     specimen: (
       <div className="flex items-center justify-between gap-3 font-mono text-xs py-2.5">
         <span className="text-foreground shrink-0">Agoncillo</span>
-        <div className="flex flex-col items-center flex-1 max-w-[100px]">
+        <div className="flex flex-col items-center flex-1 max-w-25">
           <span className="text-primary text-[11px] leading-none">contradicts</span>
           <svg
             viewBox="0 0 80 2"
-            className="w-full h-[2px] mt-1 overflow-visible"
+            className="w-full h-0.5 mt-1 overflow-visible"
             aria-hidden="true"
           >
             <line

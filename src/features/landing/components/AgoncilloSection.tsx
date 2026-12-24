@@ -170,7 +170,7 @@ export default function AgoncilloSection() {
                     <span
                       data-flip-id="agoncillo-active-bar"
                       aria-hidden="true"
-                      className="absolute left-0 top-3.5 bottom-3.5 w-[2px] rounded-full bg-primary"
+                      className="absolute left-0 top-3.5 bottom-3.5 w-0.5 rounded-full bg-primary"
                     />
                   )}
                   <div className="w-5 shrink-0 pt-0.5 flex justify-center">

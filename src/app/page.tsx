@@ -1,5 +1,4 @@
 import LandingNavbar from '@/src/components/layout/LandingNavbar';
-import ArchiveBookshelfSilhouette from '@/src/components/layout/ArchiveBookshelfSilhouette';
 import FloatingBackToTop from '@/src/components/layout/FloatingBackToTheTop';
 import LandingPageAuthRedirect from '@/src/components/layout/LandingPageAuthRedirect';
 import FooterWithContact from '@/src/features/landing/components/FooterWithContact';
@@ -29,7 +28,6 @@ export default function LandingPage() {
         <HistoriansSection />
       </main>
 
-      <ArchiveBookshelfSilhouette variant="anchored" />
       <FooterWithContact />
       <FloatingBackToTop />
     </div>

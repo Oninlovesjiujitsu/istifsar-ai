@@ -26,7 +26,7 @@ export default function FloatingBackToTop() {
       onClick={scrollTop}
       aria-label="Back to top"
       tabIndex={visible ? 0 : -1}
-      className={`fixed bottom-6 right-6 z-40 w-10 h-10 flex items-center justify-center rounded-lg bg-card border border-border/80 text-muted-foreground hover:text-foreground hover:border-foreground/30 shadow-xs transition-[opacity,transform,color,border-color] duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 ${
+      className={`fixed bottom-6 right-6 z-40 w-10 h-10 flex items-center justify-center rounded-lg bg-card/95 backdrop-blur-xs border border-border/80 text-muted-foreground hover:text-foreground hover:border-foreground/30 shadow-xs transition-[opacity,transform,color,border-color] duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 ${
         visible
           ? 'opacity-100 translate-y-0 pointer-events-auto'
           : 'opacity-0 translate-y-2 pointer-events-none'

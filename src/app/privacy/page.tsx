@@ -5,7 +5,6 @@ import LandingNavbar from '@/src/components/layout/LandingNavbar';
 import LandingFooter from '@/src/features/landing/components/LandingFooter';
 import ContactModal from '@/src/features/contact/components/ContactModal';
 import FloatingBackToTop from '@/src/components/layout/FloatingBackToTheTop';
-import ArchiveBookshelfSilhouette from '@/src/components/layout/ArchiveBookshelfSilhouette';
 
 
 export default function PrivacyPolicyPage() {
@@ -13,7 +12,6 @@ export default function PrivacyPolicyPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans relative">
-      <ArchiveBookshelfSilhouette />
       <LandingNavbar />
 
       {/* Main Content Container */}

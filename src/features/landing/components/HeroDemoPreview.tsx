@@ -479,7 +479,7 @@ export default function HeroDemoPreview() {
       </div>
 
       {/* Content Panel */}
-      <div ref={panelRef} className="relative p-5 sm:p-7 min-h-[228px] bg-background/30">
+      <div ref={panelRef} className="relative p-5 sm:p-7 min-h-57 bg-background/30">
         <div
           data-sweep-bar
           aria-hidden="true"

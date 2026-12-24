@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { QuillWrite01Icon } from '@hugeicons/core-free-icons';
+import ArchiveBookshelfSilhouette from '@/src/components/layout/ArchiveBookshelfSilhouette';
 
 export default function LandingFooter({
   onContactClickAction,
@@ -12,8 +13,8 @@ export default function LandingFooter({
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="w-full relative z-20 bg-background border-t border-border">
-      <div className="w-full max-w-6xl mx-auto px-6 pt-16 pb-10">
+    <footer className="w-full relative z-20 bg-background border-t border-border overflow-hidden">
+      <div className="relative z-10 w-full max-w-6xl mx-auto px-6 pt-16 pb-4 sm:pb-6">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 mb-14">
           {/* Brand Column */}
           <div className="lg:col-span-5 flex flex-col items-start">
@@ -65,6 +66,11 @@ export default function LandingFooter({
               <li>
                 <Link href="/#personas" className="text-muted-foreground hover:text-foreground transition-colors duration-150">
                   Ecosystem
+                </Link>
+              </li>
+              <li>
+                <Link href="/about" className="text-muted-foreground hover:text-foreground transition-colors duration-150">
+                  About
                 </Link>
               </li>
             </ul>
@@ -134,6 +140,8 @@ export default function LandingFooter({
           </p>
         </div>
       </div>
+
+      <ArchiveBookshelfSilhouette />
     </footer>
   );
 }
