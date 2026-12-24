@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/src/lib/supabase/admin';
 import { createClient } from '@/src/lib/supabase/server';
+import ExploreHero from '@/src/features/explore/components/ExploreHero';
 import ContentionExplorer from '@/src/features/explore/components/ContentionExplorer';
 import CommunityForumBoard, { ExtendedArchiveGap } from '@/src/features/explore/components/CommunityForumBoard';
 import type { Metadata } from 'next';
@@ -13,16 +14,55 @@ export default async function ExplorePage() {
   const adminSupabase = createAdminClient();
   const serverSupabase = await createClient();
 
-  const { data: { user } } = await serverSupabase.auth.getUser();
+  const [
+    { data: { user } },
+    { data: rawContentions },
+    { data: rawInquiries },
+    { count: publishedDocsCount },
+    { count: openContentionsCount },
+    { count: totalInquiriesCount },
+  ] = await Promise.all([
+    serverSupabase.auth.getUser(),
+    adminSupabase
+      .from('contentions')
+      .select('id, title, description, topic, claims, status, document_ids, updated_at')
+      .eq('status', 'open')
+      .order('updated_at', { ascending: false })
+      .limit(6),
+    adminSupabase
+      .from('archive_gaps')
+      .select(`
+        id,
+        title,
+        query_text,
+        description,
+        status,
+        source_type,
+        upvote_count,
+        era,
+        geography,
+        subject,
+        created_at,
+        user_id,
+        profiles!archive_gaps_user_id_fkey(username, display_name, avatar_url, role)
+      `)
+      .order('upvote_count', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(24),
+    adminSupabase
+      .from('documents')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'published'),
+    adminSupabase
+      .from('contentions')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'open'),
+    adminSupabase
+      .from('archive_gaps')
+      .select('id', { count: 'exact', head: true }),
+  ]);
 
-  // 1. Fetch latest open contentions
-  const { data: rawContentions } = await adminSupabase
-    .from('contentions')
-    .select('id, title, description, topic, claims, status, document_ids, updated_at')
-    .eq('status', 'open')
-    .order('updated_at', { ascending: false })
-    .limit(3);
-
+  // 1. Resolve contention documents & scholar metadata
   let resolvedContentions: ContentionMeta[] = [];
 
   if (rawContentions && rawContentions.length > 0) {
@@ -82,40 +122,33 @@ export default async function ExplorePage() {
     });
   }
 
-  // 2. Fetch community inquiries (archive gaps) with author profiles & upvote counts
-  const { data: rawInquiries } = await adminSupabase
-    .from('archive_gaps')
-    .select(`
-      id,
-      title,
-      query_text,
-      description,
-      status,
-      source_type,
-      upvote_count,
-      era,
-      geography,
-      subject,
-      created_at,
-      user_id,
-      profiles!archive_gaps_user_id_fkey(username, display_name, avatar_url, role)
-    `)
-    .order('upvote_count', { ascending: false })
-    .order('created_at', { ascending: false })
-    .limit(18);
+  // 2. Fetch comment counts & user upvotes for inquiries in parallel
+  const gapIds = (rawInquiries ?? []).map((item) => item.id);
 
-  // Fetch current user upvotes if authenticated
-  let userUpvotedGapIds = new Set<string>();
-  if (user) {
-    const { data: upvotes } = await adminSupabase
-      .from('archive_gap_upvotes')
-      .select('gap_id')
-      .eq('user_id', user.id);
+  const [commentRowsRes, userUpvotesRes] = await Promise.all([
+    gapIds.length > 0
+      ? adminSupabase
+          .from('archive_gap_comments')
+          .select('gap_id')
+          .in('gap_id', gapIds)
+      : Promise.resolve({ data: [] as { gap_id: string }[] }),
+    user && gapIds.length > 0
+      ? adminSupabase
+          .from('archive_gap_upvotes')
+          .select('gap_id')
+          .eq('user_id', user.id)
+          .in('gap_id', gapIds)
+      : Promise.resolve({ data: [] as { gap_id: string }[] }),
+  ]);
 
-    if (upvotes) {
-      userUpvotedGapIds = new Set(upvotes.map((u) => u.gap_id));
-    }
+  const commentCountMap = new Map<string, number>();
+  for (const row of commentRowsRes.data ?? []) {
+    commentCountMap.set(row.gap_id, (commentCountMap.get(row.gap_id) ?? 0) + 1);
   }
+
+  const userUpvotedGapIds = new Set<string>(
+    (userUpvotesRes.data ?? []).map((u) => u.gap_id)
+  );
 
   const extendedInquiries: ExtendedArchiveGap[] = (rawInquiries || []).map((item) => {
     const profile = item.profiles as unknown as {
@@ -133,6 +166,7 @@ export default async function ExplorePage() {
       status: item.status || 'open',
       source_type: item.source_type || 'user_post',
       upvote_count: item.upvote_count || 0,
+      comment_count: commentCountMap.get(item.id) ?? 0,
       era: item.era,
       geography: item.geography,
       subject: item.subject,
@@ -151,31 +185,17 @@ export default async function ExplorePage() {
   });
 
   return (
-    <div className="min-h-full p-4 sm:p-6 lg:p-8 xl:p-12 relative max-w-7xl mx-auto">
-      {/* Breadcrumb */}
-      <nav className="mb-8 text-sm text-muted-foreground flex items-center gap-2">
-        <span className="text-primary font-medium">Archive</span>
-        <span>/</span>
-        <span className="text-foreground">Explore</span>
-      </nav>
+    <div className="min-h-full px-4 py-8 sm:px-6 lg:px-10 xl:px-12 relative max-w-6xl mx-auto">
+      <ExploreHero
+        stats={{
+          sourcesCount: publishedDocsCount ?? 0,
+          debatesCount: openContentionsCount ?? resolvedContentions.length,
+          inquiriesCount: totalInquiriesCount ?? extendedInquiries.length,
+        }}
+      />
 
-      {/* Page Header */}
-      <header className="mb-12 sm:mb-16">
-        <span className="text-[10px] sm:text-xs uppercase tracking-[0.3em] text-muted-foreground">
-          Discovery Hub
-        </span>
-        <h1 className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-heading text-foreground leading-tight max-w-3xl">
-          The Frontier of History
-        </h1>
-        <p className="mt-4 text-muted-foreground max-w-2xl text-sm sm:text-base leading-relaxed">
-          Explore active debates shaping our understanding of the past, signal demand for research, and engage with community-posted historical inquiries.
-        </p>
-        <div className="h-px w-32 bg-gradient-to-r from-border to-transparent mt-8" />
-      </header>
-
-      {/* Main Content Sections */}
       <ContentionExplorer contentions={resolvedContentions} />
-      
+
       <CommunityForumBoard
         inquiries={extendedInquiries}
         isAuthenticated={!!user}

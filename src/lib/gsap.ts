@@ -22,12 +22,22 @@ export const GSAP_DURATION = {
 export const MOTION_QUERY = '(prefers-reduced-motion: no-preference)';
 
 /**
+ * Returns the inner scrollable container used by ArchiveLayout (SidebarShell)
+ * so ScrollTrigger tracks scroll inside the pane rather than window.
+ */
+export function getArchiveScroller(): Element | undefined {
+  if (typeof document === 'undefined') return undefined;
+  return document.querySelector('[data-archive-scroller="true"]') ?? undefined;
+}
+
+/**
  * Splits a section heading into masked lines after custom web fonts load
  * and reveals each line once as it scrolls into view.
  */
 export function createScrollMaskedHeading(
   headingEl: HTMLElement | null,
-  triggerEl?: Element | null
+  triggerEl?: Element | null,
+  scroller?: Element | string | null
 ): () => void {
   if (!headingEl || typeof window === 'undefined') {
     return () => {};
@@ -54,6 +64,7 @@ export function createScrollMaskedHeading(
           clearProps: 'transform,opacity',
           scrollTrigger: {
             trigger: triggerEl ?? headingEl,
+            scroller: scroller ?? undefined,
             start: 'top 82%',
             once: true,
           },

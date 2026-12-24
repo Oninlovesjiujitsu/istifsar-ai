@@ -14,6 +14,7 @@ type Props = {
   topics?: TopicOption[];
   selectedTopicId?: string | null;
   onTopicChange?: (topicId: string) => void;
+  initialValue?: string;
 };
 
 
@@ -24,11 +25,25 @@ export default function ChatInput({
   topics,
   selectedTopicId,
   onTopicChange,
+  initialValue,
 }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const appliedInitialRef = useRef(false);
   const hasTopics = topics && topics.length > 0;
   const topicRequired = hasTopics && !selectedTopicId;
   const isDisabled = disabled || topicRequired;
+
+  // Apply initial query from URL (?q=...) once on mount
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !initialValue || appliedInitialRef.current) return;
+    appliedInitialRef.current = true;
+    el.value = initialValue;
+    el.style.height = 'auto';
+    const lineHeight = parseInt(getComputedStyle(el).lineHeight) || 24;
+    const maxHeight = lineHeight * 6;
+    el.style.height = Math.min(el.scrollHeight, maxHeight) + 'px';
+  }, [initialValue]);
 
   // Auto-resize the textarea as content changes
   useEffect(() => {

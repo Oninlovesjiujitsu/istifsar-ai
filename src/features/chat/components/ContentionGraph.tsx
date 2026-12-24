@@ -8,6 +8,7 @@ import {
   Position,
   useNodesState,
   useEdgesState,
+  useReactFlow,
   BaseEdge,
   getStraightPath,
   type Node,
@@ -15,6 +16,12 @@ import {
   type EdgeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  PlusSignIcon,
+  MinusSignIcon,
+  Maximize01Icon,
+} from '@hugeicons/core-free-icons';
 import { cn } from '@/src/lib/utils';
 import type { ContentionClaim, ContentionMeta } from '@/src/types/contention';
 
@@ -23,14 +30,20 @@ type Props = {
   layout?: 'vertical' | 'horizontal';
   interactive?: boolean;
   isMobile?: boolean;
+  zoomOnScroll?: boolean;
+  panOnScroll?: boolean;
+  selectedDocumentId?: string | null;
+  onSelectClaim?: (claim: ContentionClaim | null) => void;
+  hideInlineTooltip?: boolean;
+  showControls?: boolean;
 };
 
 const SCHOLAR_PALETTE = [
   { hex: '#d4af37', dash: '8 4' },
-  { hex: '#f2ca50', dash: '4 4' },
-  { hex: '#b8963f', dash: '12 4 4 4' },
-  { hex: '#e9c349', dash: '6 8' },
-  { hex: '#c9a84c', dash: '10 3' },
+  { hex: '#b8922c', dash: '4 4' },
+  { hex: '#9e7d25', dash: '12 4 4 4' },
+  { hex: '#c9a84c', dash: '6 8' },
+  { hex: '#a68532', dash: '10 3' },
 ] as const;
 
 /* ── Custom Center Node ──────────────────────────────────────────────── */
@@ -38,12 +51,24 @@ const SCHOLAR_PALETTE = [
 function CustomCenterNode({ data }: { data: { label: string } }) {
   return (
     <div className="flex flex-col items-center justify-center pointer-events-auto">
-      <Handle type="source" position={Position.Top} className="opacity-0" id="center-source" style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }} />
-      <Handle type="target" position={Position.Top} className="opacity-0" id="center-target" style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }} />
+      <Handle
+        type="source"
+        position={Position.Top}
+        className="opacity-0"
+        id="center-source"
+        style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}
+      />
+      <Handle
+        type="target"
+        position={Position.Top}
+        className="opacity-0"
+        id="center-target"
+        style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}
+      />
 
-      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-primary flex items-center justify-center border-4 border-card shadow-md">
+      <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-xl bg-primary flex items-center justify-center border-4 border-card shadow-md">
         <svg
-          className="w-7 h-7 sm:w-9 sm:h-9 text-primary-foreground"
+          className="w-7 h-7 sm:w-8 sm:h-8 text-primary-foreground"
           fill="currentColor"
           viewBox="0 0 24 24"
           aria-hidden="true"
@@ -52,11 +77,11 @@ function CustomCenterNode({ data }: { data: { label: string } }) {
         </svg>
       </div>
 
-      <div className="mt-2 bg-card px-4 py-1.5 border border-border rounded-sm text-center max-w-[200px] shadow-lg">
-        <h3 className="font-serif text-[11px] sm:text-xs font-bold text-primary leading-tight">
+      <div className="mt-2 bg-card px-3.5 py-1.5 border border-border rounded-md text-center max-w-[210px] shadow-sm">
+        <h3 className="font-heading text-xs font-medium text-foreground leading-snug">
           {data.label}
         </h3>
-        <span className="text-[8px] uppercase tracking-tighter text-muted-foreground block mt-0.5">
+        <span className="text-[9px] font-mono uppercase tracking-wider text-muted-foreground block mt-0.5">
           Contested Topic
         </span>
       </div>
@@ -64,7 +89,7 @@ function CustomCenterNode({ data }: { data: { label: string } }) {
   );
 }
 
-/* ── Custom Scholar Node with Hover & Pin Support ─────────────────────── */
+/* ── Custom Scholar Node with Hover, Pin & Inspector Selection ───────── */
 
 function CustomScholarNode({
   data,
@@ -73,12 +98,13 @@ function CustomScholarNode({
     claim: ContentionClaim;
     color: string;
     isActive: boolean;
+    hideInlineTooltip: boolean;
     onToggle: () => void;
   };
 }) {
-  const { claim, isActive, onToggle } = data;
+  const { claim, isActive, hideInlineTooltip, onToggle } = data;
   const [isHovered, setIsHovered] = useState(false);
-  const showTooltip = isActive || isHovered;
+  const showTooltip = !hideInlineTooltip && (isActive || isHovered);
 
   return (
     <div
@@ -86,24 +112,49 @@ function CustomScholarNode({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      <Handle type="source" position={Position.Top} className="opacity-0" id="scholar-source" style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }} />
-      <Handle type="target" position={Position.Top} className="opacity-0" id="scholar-target" style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }} />
+      <Handle
+        type="source"
+        position={Position.Top}
+        className="opacity-0"
+        id="scholar-source"
+        style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}
+      />
+      <Handle
+        type="target"
+        position={Position.Top}
+        className="opacity-0"
+        id="scholar-target"
+        style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}
+      />
 
       <div
-        className="group relative flex flex-col items-center cursor-pointer"
+        role="button"
+        tabIndex={0}
+        aria-pressed={isActive}
+        aria-label={`Inspect claim by ${claim.scholarName}`}
+        className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
         onClick={(e) => {
           e.stopPropagation();
           onToggle();
         }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            onToggle();
+          }
+        }}
       >
         <div
           className={cn(
-            "w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-primary border-4 border-card flex items-center justify-center transition-all shadow-md",
-            showTooltip ? "scale-115 border-primary shadow-xl" : "hover:scale-110"
+            'w-12 h-12 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center transition-all duration-150 shadow-sm border-2',
+            isActive
+              ? 'bg-primary text-primary-foreground border-primary ring-4 ring-primary/20 scale-110 shadow-md'
+              : 'bg-background text-primary border-border group-hover:border-primary/60 group-hover:bg-card group-hover:scale-105'
           )}
         >
           <svg
-            className="w-6 h-6 sm:w-7 sm:h-7 text-primary-foreground"
+            className="w-5 h-5 sm:w-6 sm:h-6"
             fill="currentColor"
             viewBox="0 0 24 24"
             aria-hidden="true"
@@ -112,34 +163,40 @@ function CustomScholarNode({
           </svg>
         </div>
 
-        <span className={cn(
-          "mt-2 font-serif text-[10px] sm:text-[11px] text-center max-w-[110px] truncate transition-colors",
-          showTooltip ? "text-primary font-bold" : "text-foreground"
-        )}>
+        <span
+          className={cn(
+            'mt-2 px-2 py-0.5 rounded-md font-sans text-[11px] text-center max-w-[130px] truncate transition-colors',
+            isActive
+              ? 'bg-primary text-primary-foreground font-medium shadow-xs'
+              : 'bg-card/90 text-foreground border border-border/70 group-hover:border-primary/40'
+          )}
+        >
           {claim.scholarName}
         </span>
 
-        {/* Custom Tooltip overlay (Shows on mouse hover OR click pin) */}
-        <div
-          className={cn(
-            'absolute w-[240px] sm:w-[280px] p-4 bg-card border border-border rounded-md shadow-2xl transition-all duration-200 pointer-events-auto',
-            'bottom-[calc(100%+0.75rem)] left-1/2 -translate-x-1/2 origin-bottom',
-            showTooltip
-              ? 'opacity-100 scale-100 translate-y-0 z-[100] pointer-events-auto'
-              : 'opacity-0 scale-95 translate-y-2 pointer-events-none'
-          )}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex flex-col gap-2">
-            <h4 className="font-sans font-semibold text-[13px] sm:text-sm text-primary leading-snug">
-              {claim.argumentHeadline}
-            </h4>
-            <p className="font-serif italic text-[11px] sm:text-xs text-muted-foreground leading-relaxed pl-2 border-l border-primary/30">
-              &ldquo;{claim.claim}&rdquo;
-            </p>
+        {/* Inline Tooltip overlay (used inside chat panel when no side inspector is present) */}
+        {!hideInlineTooltip && (
+          <div
+            className={cn(
+              'absolute w-[240px] sm:w-[280px] p-4 bg-card border border-border rounded-md shadow-2xl transition-all duration-200 pointer-events-auto',
+              'bottom-[calc(100%+0.75rem)] left-1/2 -translate-x-1/2 origin-bottom',
+              showTooltip
+                ? 'opacity-100 scale-100 translate-y-0 z-[100] pointer-events-auto'
+                : 'opacity-0 scale-95 translate-y-2 pointer-events-none'
+            )}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-col gap-2">
+              <h4 className="font-sans font-semibold text-[13px] sm:text-sm text-primary leading-snug">
+                {claim.argumentHeadline}
+              </h4>
+              <p className="font-serif italic text-[11px] sm:text-xs text-muted-foreground leading-relaxed pl-2 border-l border-primary/30">
+                &ldquo;{claim.claim}&rdquo;
+              </p>
+            </div>
+            <span className="absolute w-2.5 h-2.5 bg-card border-r border-b border-border rotate-45 left-1/2 -translate-x-1/2 top-full -mt-1" />
           </div>
-          <span className="absolute w-2.5 h-2.5 bg-card border-r border-b border-border rotate-45 left-1/2 -translate-x-1/2 top-full -mt-1" />
-        </div>
+        )}
       </div>
     </div>
   );
@@ -171,79 +228,127 @@ function ContentionEdge({ id, sourceX, sourceY, targetX, targetY, style }: EdgeP
   );
 }
 
-/* ── Unified Contention Graph Canvas ─────────────────────────────────── */
+/* ── Explicit Archival Canvas Controls ───────────────────────────────── */
 
-export default function ContentionGraph({ contentions, layout = 'vertical', interactive = true, isMobile = false }: Props) {
-  if (!contentions || contentions.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center p-12 text-center h-full min-h-[300px]">
-        <p className="text-muted-foreground text-sm">
-          No contentions detected. All claims are in consensus.
-        </p>
-      </div>
-    );
-  }
+function ArchivalCanvasControls() {
+  const { zoomIn, zoomOut, fitView } = useReactFlow();
 
+  return (
+    <div
+      className="absolute bottom-3 right-3 z-20 flex items-center gap-1 rounded-lg border border-border bg-card/95 p-1 shadow-xs backdrop-blur-xs"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        onClick={() => zoomIn({ duration: 200 })}
+        title="Zoom in"
+        aria-label="Zoom in"
+        className="w-7 h-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+      >
+        <HugeiconsIcon icon={PlusSignIcon} size={14} />
+      </button>
+      <button
+        type="button"
+        onClick={() => zoomOut({ duration: 200 })}
+        title="Zoom out"
+        aria-label="Zoom out"
+        className="w-7 h-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+      >
+        <HugeiconsIcon icon={MinusSignIcon} size={14} />
+      </button>
+      <span className="w-px h-4 bg-border mx-0.5" aria-hidden="true" />
+      <button
+        type="button"
+        onClick={() => fitView({ padding: 0.2, duration: 240, maxZoom: 1.05 })}
+        title="Reset view"
+        aria-label="Reset view"
+        className="w-7 h-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+      >
+        <HugeiconsIcon icon={Maximize01Icon} size={13} />
+      </button>
+    </div>
+  );
+}
+
+/* ── Inner Canvas (Hooks always run unconditionally) ─────────────────── */
+
+function ContentionGraphCanvas({
+  contentions,
+  layout = 'vertical',
+  interactive = true,
+  isMobile = false,
+  zoomOnScroll,
+  panOnScroll,
+  selectedDocumentId,
+  onSelectClaim,
+  hideInlineTooltip = false,
+  showControls = false,
+}: Props) {
   const [activeTooltipIds, setActiveTooltipIds] = useState<string[]>([]);
+  const isControlled = selectedDocumentId !== undefined;
 
-  const nodeTypes = useMemo(() => ({
-    centerNode: CustomCenterNode,
-    scholarNode: CustomScholarNode,
-  }), []);
+  const effectiveZoomOnScroll = zoomOnScroll ?? interactive;
+  const effectivePanOnScroll = panOnScroll ?? interactive;
 
-  const edgeTypes = useMemo(() => ({
-    centerEdge: CenterEdge,
-    contentionEdge: ContentionEdge,
-  }), []);
+  const nodeTypes = useMemo(
+    () => ({
+      centerNode: CustomCenterNode,
+      scholarNode: CustomScholarNode,
+    }),
+    []
+  );
+
+  const edgeTypes = useMemo(
+    () => ({
+      centerEdge: CenterEdge,
+      contentionEdge: ContentionEdge,
+    }),
+    []
+  );
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
 
-  // Dynamically calculate height to stack contentions inside a single canvas
   const canvasHeight = useMemo(() => {
-    if (layout === 'horizontal') return 700;
-    return Math.max(isMobile ? 500 : 600, contentions.length * (isMobile ? 450 : 600));
-  }, [contentions, layout, isMobile]);
+    if (layout === 'horizontal') return isMobile ? 420 : 520;
+    return Math.max(isMobile ? 440 : 540, contentions.length * (isMobile ? 420 : 540));
+  }, [contentions.length, layout, isMobile]);
 
   useEffect(() => {
     const baseNodes: Node[] = [];
     const baseEdges: Edge[] = [];
-
-    // Layout configuration
-    const radius = isMobile ? 140 : 220; // Tighter radius on mobile
+    const radius = isMobile ? 135 : 195;
 
     contentions.forEach((contention, k) => {
       const { claims, contentionId } = contention;
       const topicLabel = contention.topic ?? contention.title;
       const isLegacy = claims.length === 0;
 
-      // Position center node for this contention cluster
       let centerX = 0;
       let centerY = 0;
 
       if (layout === 'horizontal') {
-        centerX = k * (isMobile ? 500 : 700) + (isMobile ? 250 : 350);
-        centerY = isMobile ? 250 : 350;
+        centerX = k * (isMobile ? 460 : 660) + (isMobile ? 230 : 330);
+        centerY = isMobile ? 220 : 270;
       } else {
         centerX = isMobile ? 200 : 300;
-        centerY = k * (isMobile ? 450 : 600) + (isMobile ? 250 : 300);
+        centerY = k * (isMobile ? 420 : 540) + (isMobile ? 220 : 270);
       }
 
-      // Center Node (Topic)
       baseNodes.push({
         id: `center-${contentionId}`,
         type: 'centerNode',
-        position: { x: centerX - 100, y: centerY - 60 },
+        position: { x: centerX - 100, y: centerY - 56 },
         data: { label: topicLabel },
-        draggable: true,
+        draggable: interactive,
       });
 
       if (!isLegacy) {
         const N = claims.length;
         claims.forEach((claim, i) => {
           const angle = -Math.PI / 2 + (i * 2 * Math.PI) / N;
-          const x = centerX + radius * Math.cos(angle) - 60;
-          const y = centerY + radius * Math.sin(angle) - 50;
+          const x = centerX + radius * Math.cos(angle) - 56;
+          const y = centerY + radius * Math.sin(angle) - 46;
           const uniqueScholarId = `${contentionId}-${claim.documentId}`;
 
           baseNodes.push({
@@ -253,19 +358,25 @@ export default function ContentionGraph({ contentions, layout = 'vertical', inte
             data: {
               claim,
               color: SCHOLAR_PALETTE[i % SCHOLAR_PALETTE.length].hex,
-              isActive: false,
+              isActive: isControlled
+                ? selectedDocumentId === claim.documentId
+                : activeTooltipIds.includes(claim.documentId),
+              hideInlineTooltip,
               onToggle: () => {
-                setActiveTooltipIds((prev) =>
-                  prev.includes(claim.documentId)
-                    ? prev.filter((id) => id !== claim.documentId)
-                    : [...prev, claim.documentId]
-                );
+                if (onSelectClaim) {
+                  onSelectClaim(claim);
+                } else {
+                  setActiveTooltipIds((prev) =>
+                    prev.includes(claim.documentId)
+                      ? prev.filter((id) => id !== claim.documentId)
+                      : [...prev, claim.documentId]
+                  );
+                }
               },
             },
-            draggable: true,
+            draggable: interactive,
           });
 
-          // Edge connecting scholar node to center node
           baseEdges.push({
             id: `edge-center-${uniqueScholarId}`,
             source: `center-${contentionId}`,
@@ -281,7 +392,6 @@ export default function ContentionGraph({ contentions, layout = 'vertical', inte
           });
         });
 
-        // Contention edges between conflicting scholars
         for (let i = 0; i < N; i++) {
           for (let j = i + 1; j < N; j++) {
             baseEdges.push({
@@ -304,9 +414,10 @@ export default function ContentionGraph({ contentions, layout = 'vertical', inte
 
     setNodes(baseNodes);
     setEdges(baseEdges);
-  }, [contentions, layout, isMobile, setNodes, setEdges]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contentions, layout, isMobile, interactive, hideInlineTooltip, setNodes, setEdges]);
 
-  // Update tooltip active state on existing nodes without resetting their position
+  // Sync active node highlight without resetting user-dragged node positions
   useEffect(() => {
     setNodes((prevNodes) =>
       prevNodes.map((node) => {
@@ -314,31 +425,39 @@ export default function ContentionGraph({ contentions, layout = 'vertical', inte
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const data = node.data as any;
           if (data?.claim) {
-            return {
-              ...node,
-              data: {
-                ...data,
-                isActive: activeTooltipIds.includes(data.claim.documentId),
-              },
-            };
+            const nextActive = isControlled
+              ? selectedDocumentId === data.claim.documentId
+              : activeTooltipIds.includes(data.claim.documentId);
+            if (data.isActive !== nextActive || data.hideInlineTooltip !== hideInlineTooltip) {
+              return {
+                ...node,
+                data: {
+                  ...data,
+                  isActive: nextActive,
+                  hideInlineTooltip,
+                },
+              };
+            }
           }
         }
         return node;
       })
     );
-  }, [activeTooltipIds, setNodes]);
+  }, [activeTooltipIds, selectedDocumentId, isControlled, hideInlineTooltip, setNodes]);
 
   const onPaneClick = useCallback(() => {
-    setActiveTooltipIds([]);
-  }, []);
+    if (!isControlled) {
+      setActiveTooltipIds([]);
+    }
+  }, [isControlled]);
 
   return (
     <article
-      className="relative flex flex-col bg-background p-4 sm:p-6 lg:p-0 lg:flex-1 lg:min-h-0"
+      className="relative flex flex-col bg-background lg:flex-1 lg:min-h-0 h-full"
       onClick={onPaneClick}
     >
       <div
-        className="w-full rounded-lg border border-border overflow-hidden bg-card h-[var(--canvas-height)] lg:flex-1 lg:min-h-0 lg:rounded-none lg:border-0"
+        className="relative w-full h-[var(--canvas-height)] lg:h-full lg:flex-1 lg:min-h-0 overflow-hidden bg-card/40"
         style={{ '--canvas-height': `${canvasHeight}px` } as React.CSSProperties}
       >
         <ReactFlow
@@ -349,11 +468,11 @@ export default function ContentionGraph({ contentions, layout = 'vertical', inte
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           fitView
-          fitViewOptions={{ padding: 0.15, maxZoom: 1.0 }}
-          minZoom={0.65}
+          fitViewOptions={{ padding: 0.22, maxZoom: 1.05 }}
+          minZoom={0.6}
           maxZoom={1.5}
-          zoomOnScroll={interactive}
-          panOnScroll={interactive}
+          zoomOnScroll={effectiveZoomOnScroll}
+          panOnScroll={effectivePanOnScroll}
           panOnDrag={interactive}
           zoomOnPinch={true}
           zoomOnDoubleClick={interactive}
@@ -361,10 +480,28 @@ export default function ContentionGraph({ contentions, layout = 'vertical', inte
           nodesConnectable={false}
           elementsSelectable={interactive}
           onPaneClick={onPaneClick}
+          proOptions={{ hideAttribution: true }}
         >
-          <Background color="hsl(var(--primary) / 0.04)" gap={16} size={1} />
+          <Background color="hsl(var(--primary) / 0.06)" gap={18} size={1} />
+          {showControls && <ArchivalCanvasControls />}
         </ReactFlow>
       </div>
     </article>
   );
+}
+
+/* ── Unified Contention Graph Export ─────────────────────────────────── */
+
+export default function ContentionGraph(props: Props) {
+  if (!props.contentions || props.contentions.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center p-12 text-center h-full min-h-[300px]">
+        <p className="text-muted-foreground font-sans text-sm">
+          No contentions detected. All claims are in consensus.
+        </p>
+      </div>
+    );
+  }
+
+  return <ContentionGraphCanvas {...props} />;
 }

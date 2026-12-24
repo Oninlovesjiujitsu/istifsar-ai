@@ -5,8 +5,15 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'New Inquiry — Istifsar AI' };
 
-export default async function NewConversationPage() {
+export default async function NewConversationPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ q?: string }>;
+}) {
   await authGuard({ requireAuth: true });
+
+  const resolvedParams = searchParams ? await searchParams : {};
+  const initialQuery = typeof resolvedParams?.q === 'string' ? resolvedParams.q : undefined;
 
   const supabase = await createClient();
   const { data: tags } = await supabase
@@ -22,6 +29,7 @@ export default async function NewConversationPage() {
         conversationId={null}
         initialMessages={[]}
         topics={topics}
+        initialQuery={initialQuery}
       />
     </div>
   );

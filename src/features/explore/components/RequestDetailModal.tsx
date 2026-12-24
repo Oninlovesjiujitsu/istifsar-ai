@@ -1,6 +1,15 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  Cancel01Icon,
+  ArrowUp01Icon,
+  Comment01Icon,
+  LockIcon,
+} from '@hugeicons/core-free-icons';
+import { gsap, useGSAP, GSAP_EASE, MOTION_QUERY } from '@/src/lib/gsap';
 import { addCommentAction, fetchCommentsAction, toggleUpvoteAction } from '../actions/gapActions';
 
 export type RequestDetailItem = {
@@ -43,34 +52,101 @@ type Props = {
   onClose: () => void;
   isAuthenticated: boolean;
   onUpvoteToggle?: (gapId: string, newUpvoted: boolean) => void;
+  onCommentAdded?: (gapId: string) => void;
 };
 
-export default function RequestDetailModal({
+function getStatusClasses(status: string): string {
+  if (status === 'resolved') {
+    return 'bg-sage/15 text-sage border border-sage/30';
+  }
+  if (status === 'investigating') {
+    return 'bg-amber-700/10 text-amber-800 border border-amber-700/25';
+  }
+  return 'bg-primary/10 text-primary border border-primary/20';
+}
+
+type DialogProps = {
+  request: RequestDetailItem;
+  onClose: () => void;
+  isAuthenticated: boolean;
+  onUpvoteToggle?: (gapId: string, newUpvoted: boolean) => void;
+  onCommentAdded?: (gapId: string) => void;
+};
+
+function RequestDetailDialog({
   request,
-  isOpen,
   onClose,
   isAuthenticated,
   onUpvoteToggle,
-}: Props) {
+  onCommentAdded,
+}: DialogProps) {
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [newComment, setNewComment] = useState('');
-  const [loadingComments, setLoadingComments] = useState(false);
+  const [loadingComments, setLoadingComments] = useState(true);
   const [submittingComment, setSubmittingComment] = useState(false);
-  const [upvoted, setUpvoted] = useState(false);
-  const [upvoteCount, setUpvoteCount] = useState(0);
+  const [upvoted, setUpvoted] = useState(!!request.hasUpvoted);
+  const [upvoteCount, setUpvoteCount] = useState(request.upvote_count || 0);
   const [commentError, setCommentError] = useState<string | null>(null);
 
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Fetch discussion comments when dialog mounts for a given request
   useEffect(() => {
-    if (request && isOpen) {
-      setUpvoted(!!request.hasUpvoted);
-      setUpvoteCount(request.upvote_count || 0);
-      loadComments(request.id);
-    }
-  }, [request, isOpen]);
+    let active = true;
+    fetchCommentsAction(request.id).then((res) => {
+      if (!active) return;
+      if (res.success) {
+        setComments(res.comments as CommentItem[]);
+      }
+      setLoadingComments(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [request.id]);
 
-  if (!isOpen || !request) return null;
+  // Close on Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
-  const loadComments = async (gapId: string) => {
+  // GSAP modal entrance
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_QUERY, () => {
+        if (overlayRef.current) {
+          gsap.fromTo(
+            overlayRef.current,
+            { opacity: 0 },
+            { opacity: 1, duration: 0.2, ease: 'power2.out' }
+          );
+        }
+        if (dialogRef.current) {
+          gsap.fromTo(
+            dialogRef.current,
+            { y: 14, scale: 0.985, opacity: 0 },
+            {
+              y: 0,
+              scale: 1,
+              opacity: 1,
+              duration: 0.28,
+              ease: GSAP_EASE,
+              clearProps: 'transform,opacity',
+            }
+          );
+        }
+      });
+    },
+    { scope: overlayRef }
+  );
+
+  const reloadComments = async (gapId: string) => {
     setLoadingComments(true);
     const res = await fetchCommentsAction(gapId);
     if (res.success) {
@@ -84,13 +160,11 @@ export default function RequestDetailModal({
     const prevUpvoted = upvoted;
     const prevCount = upvoteCount;
 
-    // Optimistic UI
     setUpvoted(!prevUpvoted);
     setUpvoteCount(prevUpvoted ? Math.max(0, prevCount - 1) : prevCount + 1);
 
     const res = await toggleUpvoteAction(request.id);
     if (!res.success) {
-      // Revert if error
       setUpvoted(prevUpvoted);
       setUpvoteCount(prevCount);
     } else {
@@ -112,7 +186,8 @@ export default function RequestDetailModal({
     const res = await addCommentAction(request.id, newComment);
     if (res.success && res.comment) {
       setNewComment('');
-      loadComments(request.id);
+      onCommentAdded?.(request.id);
+      reloadComments(request.id);
     } else {
       setCommentError(res.error || 'Failed to post comment.');
     }
@@ -122,93 +197,124 @@ export default function RequestDetailModal({
   const displayTitle = request.title || request.query_text;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in">
-      <div 
-        className="relative w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden"
+    <div
+      ref={overlayRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="detail-request-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-foreground/35 backdrop-blur-xs"
+    >
+      <div
+        ref={dialogRef}
+        className="relative w-full max-w-2xl max-h-[85vh] flex flex-col rounded-xl border border-border bg-card shadow-xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between p-6 pb-4 border-b border-border bg-muted/20">
-          <div className="space-y-2 pr-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
-                request.status === 'resolved' 
-                  ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' 
-                  : request.status === 'investigating'
-                  ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
-                  : 'bg-primary/10 text-primary border border-primary/20'
-              }`}>
+        <div className="flex items-start justify-between gap-4 p-5 sm:p-6 pb-4 border-b border-border bg-background/60">
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider ${getStatusClasses(
+                  request.status
+                )}`}
+              >
                 {request.status}
               </span>
               {request.era && (
-                <span className="rounded-md bg-primary/5 px-2 py-0.5 text-[10px] uppercase tracking-wider text-primary border border-primary/10">
+                <span className="rounded-md bg-card px-2 py-0.5 text-[10px] font-mono text-muted-foreground border border-border">
                   {request.era}
                 </span>
               )}
               {request.geography && (
-                <span className="rounded-md bg-primary/5 px-2 py-0.5 text-[10px] uppercase tracking-wider text-primary border border-primary/10">
+                <span className="rounded-md bg-card px-2 py-0.5 text-[10px] font-mono text-muted-foreground border border-border">
                   {request.geography}
                 </span>
               )}
+              {request.subject && (
+                <span className="rounded-md bg-card px-2 py-0.5 text-[10px] font-mono text-muted-foreground border border-border">
+                  {request.subject}
+                </span>
+              )}
             </div>
-            <h2 className="text-xl sm:text-2xl font-serif font-medium text-foreground leading-snug">
-              &ldquo;{displayTitle}&rdquo;
+            <h2
+              id="detail-request-title"
+              className="text-xl sm:text-2xl font-heading font-normal text-foreground leading-snug"
+            >
+              {displayTitle}
             </h2>
             {request.author && (
-              <p className="text-xs text-muted-foreground">
-                Posted by <span className="font-medium text-foreground">{request.author.display_name}</span> (@{request.author.username})
+              <p className="text-xs font-sans text-muted-foreground">
+                Posted by{' '}
+                <span className="font-medium text-foreground">
+                  {request.author.display_name}
+                </span>{' '}
+                <span className="font-mono text-[11px]">(@{request.author.username})</span>
               </p>
             )}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+            aria-label="Close modal"
+            className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0 cursor-pointer"
           >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <HugeiconsIcon icon={Cancel01Icon} size={18} />
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Description */}
+        <div className="flex-1 overflow-y-auto vault-scrollbar p-5 sm:p-6 space-y-5">
           {request.description && (
-            <div className="prose prose-sm text-muted-foreground leading-relaxed bg-muted/10 p-4 rounded-xl border border-border/50">
+            <div className="text-sm font-sans text-foreground/85 leading-relaxed bg-background/70 p-4 rounded-lg border border-border/70">
               <p className="whitespace-pre-wrap">{request.description}</p>
             </div>
           )}
 
-          {/* Upvote Row */}
-          <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card">
-            <span className="text-xs text-muted-foreground">
-              Signal interest to historians and archivists:
+          {/* Upvote Signal Row */}
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-lg border border-border bg-background/50">
+            <span className="text-xs font-sans text-muted-foreground">
+              Signal research priority to verified historians:
             </span>
-            <button
-              onClick={handleUpvote}
-              disabled={!isAuthenticated}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all ${
-                upvoted
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted'
-              }`}
-            >
-              <svg className={`w-4 h-4 transition-transform ${upvoted ? 'scale-110' : ''}`} fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" />
-              </svg>
-              <span>{upvoted ? 'Upvoted' : 'Upvote'} ({upvoteCount})</span>
-            </button>
+            {isAuthenticated ? (
+              <button
+                type="button"
+                onClick={handleUpvote}
+                aria-pressed={upvoted}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-mono tabular-nums border transition-colors cursor-pointer ${
+                  upvoted
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-card text-foreground border-border hover:border-primary/50'
+                }`}
+              >
+                <HugeiconsIcon icon={ArrowUp01Icon} size={14} />
+                <span>
+                  {upvoted ? 'Upvoted' : 'Upvote'} ({upvoteCount})
+                </span>
+              </button>
+            ) : (
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-sans font-medium bg-card text-primary border border-border hover:border-primary/50 transition-colors"
+              >
+                <HugeiconsIcon icon={LockIcon} size={13} />
+                <span>Sign in to upvote ({upvoteCount})</span>
+              </Link>
+            )}
           </div>
 
           {/* Commentary / Leads Section */}
-          <div className="space-y-4 pt-2">
-            <h3 className="text-sm font-heading text-foreground flex items-center gap-2">
+          <div className="space-y-3 pt-1">
+            <h3 className="text-sm font-heading font-medium text-foreground flex items-center gap-2">
+              <HugeiconsIcon icon={Comment01Icon} size={15} className="text-primary" />
               <span>Community Commentary & Leads</span>
-              <span className="text-xs font-normal text-muted-foreground">({comments.length})</span>
+              <span className="text-xs font-mono text-muted-foreground tabular-nums">
+                ({comments.length})
+              </span>
             </h3>
 
             {loadingComments ? (
-              <div className="py-8 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+              <div className="py-8 text-center text-xs font-mono text-muted-foreground flex items-center justify-center gap-2">
                 <svg className="w-4 h-4 animate-spin text-primary" fill="none" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
@@ -216,60 +322,100 @@ export default function RequestDetailModal({
                 <span>Loading discussion...</span>
               </div>
             ) : comments.length > 0 ? (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {comments.map((c) => (
-                  <div key={c.id} className="p-4 rounded-xl border border-border/80 bg-card/60 text-xs space-y-2">
-                    <div className="flex items-center justify-between text-muted-foreground">
-                      <div className="flex items-center gap-2">
+                  <div
+                    key={c.id}
+                    className="p-4 rounded-lg border border-border/80 bg-background/60 text-xs font-sans space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-medium text-foreground">
                           {c.profiles?.display_name || 'Community Contributor'}
                         </span>
                         {c.profiles?.role === 'historian' && (
-                          <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[9px] font-semibold uppercase text-amber-600 border border-amber-500/20">
+                          <span className="rounded-md bg-amber-700/10 px-2 py-0.5 text-[9px] font-mono uppercase text-amber-800 border border-amber-700/25">
                             Verified Historian
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px]">
-                        {new Date(c.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      <span className="text-[10px] font-mono tabular-nums shrink-0">
+                        {new Date(c.created_at).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
                       </span>
                     </div>
-                    <p className="text-foreground/90 leading-relaxed whitespace-pre-wrap">{c.content}</p>
+                    <p className="text-foreground/90 leading-relaxed whitespace-pre-wrap">
+                      {c.content}
+                    </p>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="py-6 text-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
-                No commentary yet. Be the first to share a lead or perspective!
+              <div className="py-6 text-center rounded-lg border border-dashed border-border text-xs font-sans text-muted-foreground">
+                No commentary yet. Share a primary source lead or historical perspective below.
               </div>
             )}
           </div>
         </div>
 
         {/* Comment Form Footer */}
-        <div className="p-4 border-t border-border bg-muted/20">
+        <div className="p-4 border-t border-border bg-background/60">
           {commentError && (
-            <p className="text-xs text-destructive mb-2">{commentError}</p>
+            <p className="text-xs font-sans text-destructive mb-2">{commentError}</p>
           )}
-          <form onSubmit={handleAddComment} className="flex gap-2">
-            <input
-              type="text"
-              value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
-              placeholder={isAuthenticated ? "Add commentary, lead, or source suggestion..." : "Sign in to leave a comment"}
-              disabled={!isAuthenticated || submittingComment}
-              className="flex-1 rounded-xl border border-border bg-background px-4 py-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all disabled:opacity-50"
-            />
-            <button
-              type="submit"
-              disabled={!isAuthenticated || submittingComment || !newComment.trim()}
-              className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-all disabled:opacity-50 shrink-0"
-            >
-              {submittingComment ? 'Sending...' : 'Reply'}
-            </button>
-          </form>
+          {isAuthenticated ? (
+            <form onSubmit={handleAddComment} className="flex gap-2">
+              <input
+                type="text"
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                placeholder="Add commentary, archival lead, or citation..."
+                disabled={submittingComment}
+                className="flex-1 h-9 rounded-lg border border-border bg-card px-3.5 text-xs font-sans text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/60 transition-colors disabled:opacity-50"
+              />
+              <button
+                type="submit"
+                disabled={submittingComment || !newComment.trim()}
+                className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-xs font-sans font-medium hover:bg-foreground transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
+              >
+                {submittingComment ? 'Sending...' : 'Reply'}
+              </button>
+            </form>
+          ) : (
+            <div className="flex items-center justify-between text-xs font-sans text-muted-foreground">
+              <span>Sign in to contribute archival leads or commentary.</span>
+              <Link href="/login" className="font-medium text-primary hover:underline">
+                Sign in
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+export default function RequestDetailModal({
+  request,
+  isOpen,
+  onClose,
+  isAuthenticated,
+  onUpvoteToggle,
+  onCommentAdded,
+}: Props) {
+  if (!isOpen || !request) return null;
+
+  return (
+    <RequestDetailDialog
+      key={request.id}
+      request={request}
+      onClose={onClose}
+      isAuthenticated={isAuthenticated}
+      onUpvoteToggle={onUpvoteToggle}
+      onCommentAdded={onCommentAdded}
+    />
   );
 }

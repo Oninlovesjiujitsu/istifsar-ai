@@ -32,6 +32,7 @@ type Props = {
   initialTopicId?: string | null;
   documentId?: string | null;
   documentTitle?: string | null;
+  initialQuery?: string;
 };
 
 type CitationMeta = {
@@ -149,6 +150,7 @@ export default function ChatInterface({
   initialTopicId,
   documentId,
   documentTitle,
+  initialQuery,
 }: Props) {
   const messageListRef = useRef<HTMLDivElement>(null);
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(initialTopicId ?? null);
@@ -441,6 +443,7 @@ export default function ChatInterface({
             topics={documentId ? undefined : topics}
             selectedTopicId={selectedTopicId}
             onTopicChange={setSelectedTopicId}
+            initialValue={initialQuery}
           />
           <p className="mt-1.5 text-center text-xs text-muted-foreground/60">
             Answers are grounded in authenticated and scholarly sources only.

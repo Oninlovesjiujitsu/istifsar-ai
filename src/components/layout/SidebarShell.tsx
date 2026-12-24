@@ -120,6 +120,7 @@ export default function SidebarShell({
 
         {/* ── Main content area ─────────────────────────────────────────── */}
         <div
+          data-archive-scroller={!isChatPage ? 'true' : undefined}
           className={[
             'flex-1 bg-background relative transition-[margin] duration-300 ease-in-out',
             isChatPage ? 'h-full flex flex-col min-h-0 overflow-hidden' : 'overflow-y-auto',
