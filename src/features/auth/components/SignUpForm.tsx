@@ -1,39 +1,48 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/src/lib/supabase/client';
 import { signUpHistorian } from '@/src/features/auth/actions';
-import { Eye, EyeOff } from 'lucide-react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  AlertCircleIcon,
+  CheckmarkCircle02Icon,
+  ViewIcon,
+  ViewOffSlashIcon,
+} from '@hugeicons/core-free-icons';
+import { gsap, useGSAP, Flip, GSAP_EASE, MOTION_QUERY } from '@/src/lib/gsap';
 import GoogleAuthButton from './GoogleAuthButton';
 
-type Role = 'enthusiast' | 'historian';
-type Step = 'role' | 'details' | 'done';
+export type SignUpRole = 'enthusiast' | 'historian';
 
-const ROLE_CARDS: Array<{
-  value: Role;
+const ROLE_OPTIONS: Array<{
+  value: SignUpRole;
   title: string;
-  description: string;
+  subtitle: string;
 }> = [
-    {
-      value: 'enthusiast',
-      title: 'History Enthusiast',
-      description:
-        'Students, curious readers, and history buffs',
-    },
-    {
-      value: 'historian',
-      title: 'Historian',
-      description:
-        'Academics, researchers, and independent historians',
-    },
-  ];
+  {
+    value: 'enthusiast',
+    title: 'History enthusiast',
+    subtitle: 'Readers and students',
+  },
+  {
+    value: 'historian',
+    title: 'Historian',
+    subtitle: 'Published researchers',
+  },
+];
 
 const inputClasses =
-  'block w-full rounded-sm border border-border bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 transition-colors shadow-[inset_1px_1px_3px_rgba(0,0,0,0.06)] focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/50';
+  'block w-full h-11 rounded-lg border border-border bg-background px-4 text-sm font-sans text-foreground placeholder:text-muted-foreground/60 transition-colors duration-150 focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/20';
 
-export default function SignUpForm() {
-  const [step, setStep] = useState<Step>('role');
-  const [role, setRole] = useState<Role | null>(null);
+type Props = {
+  initialRole?: SignUpRole;
+};
+
+export default function SignUpForm({ initialRole = 'enthusiast' }: Props) {
+  const [role, setRole] = useState<SignUpRole>(initialRole);
+  const [done, setDone] = useState(false);
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -44,11 +53,79 @@ export default function SignUpForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const formScopeRef = useRef<HTMLDivElement>(null);
+  const roleHeaderRef = useRef<HTMLDivElement>(null);
+  const scholarFieldRef = useRef<HTMLDivElement>(null);
+  const roleFlipRef = useRef<ReturnType<typeof Flip.getState> | null>(null);
+  const hasMountedRole = useRef(false);
+
   const supabase = createClient();
 
-  function selectRole(r: Role) {
-    setRole(r);
-    setStep('details');
+  useGSAP(
+    () => {
+      if (!hasMountedRole.current) {
+        hasMountedRole.current = true;
+        return;
+      }
+
+      const mm = gsap.matchMedia();
+
+      mm.add(MOTION_QUERY, () => {
+        if (roleFlipRef.current) {
+          Flip.from(roleFlipRef.current, {
+            duration: 0.24,
+            ease: GSAP_EASE,
+            targets: '[data-flip-id="signup-role-pill"]',
+          });
+          roleFlipRef.current = null;
+        }
+
+        if (roleHeaderRef.current) {
+          gsap.fromTo(
+            roleHeaderRef.current,
+            { y: 6, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.24,
+              ease: GSAP_EASE,
+              clearProps: 'transform,opacity',
+            }
+          );
+        }
+
+        if (role === 'historian' && scholarFieldRef.current) {
+          gsap.fromTo(
+            scholarFieldRef.current,
+            { y: 6, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.24,
+              ease: GSAP_EASE,
+              clearProps: 'transform,opacity',
+            }
+          );
+        }
+      });
+
+      return () => {
+        roleFlipRef.current = null;
+      };
+    },
+    { scope: formScopeRef, dependencies: [role] }
+  );
+
+  function handleRoleChange(nextRole: SignUpRole) {
+    if (nextRole === role) return;
+    const pill = formScopeRef.current?.querySelector(
+      '[data-flip-id="signup-role-pill"]'
+    );
+    if (pill) {
+      roleFlipRef.current = Flip.getState(pill);
+    }
+    setError(null);
+    setRole(nextRole);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -74,7 +151,7 @@ export default function SignUpForm() {
         if (error) throw error;
       }
 
-      setStep('done');
+      setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
@@ -82,104 +159,143 @@ export default function SignUpForm() {
     }
   }
 
-  if (step === 'done') {
+  if (done) {
     return (
-      <div className="space-y-4 py-4 text-center">
-        <div className="space-y-1">
+      <div className="space-y-6 py-2">
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-2 text-xs font-mono text-sage">
+            <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} />
+            <span>{role === 'historian' ? 'Account created' : 'Verification sent'}</span>
+          </div>
+          <h3 className="text-xl font-heading font-normal text-foreground">
+            {role === 'historian' ? 'Sign in to your account' : 'Confirm your email address'}
+          </h3>
           {role === 'historian' ? (
-            <>
-              <p className="text-lg font-heading font-semibold text-foreground">Account created</p>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                You can sign in now with your email and password.
-                Your Google Scholar profile has been submitted for verification —
-                an admin will review it and grant you Contributor access.
-              </p>
-            </>
+            <p className="text-sm font-sans leading-relaxed text-muted-foreground">
+              You can sign in now with your email and password. An administrator will review your Google Scholar profile before granting Contributor access.
+            </p>
           ) : (
-            <>
-              <p className="text-lg font-heading font-semibold text-foreground">Almost there</p>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                We sent a verification link to <span className="font-medium text-foreground">{email}</span>.
-                <br />
-                Verify your email, then sign in to start exploring.
-              </p>
-            </>
+            <p className="text-sm font-sans leading-relaxed text-muted-foreground">
+              We sent a verification link to{' '}
+              <span className="font-medium text-foreground">{email}</span>.
+              Confirm your email, then sign in to start exploring the archive.
+            </p>
           )}
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <Link
+            href="/login"
+            className="w-full h-11 inline-flex items-center justify-center rounded-lg bg-primary text-primary-foreground text-sm font-sans font-medium hover:bg-foreground transition-colors duration-150"
+          >
+            Go to sign in
+          </Link>
+          <Link
+            href="/"
+            className="text-center text-xs font-sans text-muted-foreground hover:text-foreground transition-colors duration-150 py-1"
+          >
+            Return to Istifsar AI
+          </Link>
         </div>
       </div>
     );
   }
 
-  if (step === 'role') {
-    return (
-      <div className="space-y-5">
-        <div className="space-y-2">
-          <GoogleAuthButton
-            text="Sign up with Google"
-            onError={(err) => setError(err || null)}
-          />
-          <p className="px-1 text-xs leading-relaxed text-muted-foreground/80">
-            Note: Signing in with Google registers you as a <strong className="font-medium text-foreground">History Enthusiast</strong>. Prospective <strong className="font-medium text-foreground">Historians</strong>, please select the Historian option below.
-          </p>
-        </div>
+  const passwordValid = password.length >= 8;
 
-        <div className="relative my-2 flex items-center justify-center">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t border-border/60" />
-          </div>
-          <span className="relative bg-card px-2 text-xs uppercase tracking-wider text-muted-foreground/70 font-medium">
-            Or select account type
-          </span>
+  return (
+    <div ref={formScopeRef} className="space-y-6">
+      {/* Role Segmented Switcher (Nested radius: outer 8px - 4px padding = 4px inner) */}
+      <div className="space-y-2">
+        <span className="block text-xs font-sans font-medium text-foreground">
+          Account type
+        </span>
+        <div
+          role="tablist"
+          aria-label="Account type"
+          className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-background p-1"
+        >
+          {ROLE_OPTIONS.map((option) => {
+            const isActive = role === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleRoleChange(option.value)}
+                className={`relative rounded-[4px] px-3 py-2 text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+                  isActive
+                    ? 'text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {isActive && (
+                  <span
+                    data-flip-id="signup-role-pill"
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-[4px] bg-primary"
+                  />
+                )}
+                <span className="relative z-10 block">
+                  <span className="block text-xs font-sans font-medium leading-tight">
+                    {option.title}
+                  </span>
+                  <span
+                    className={`block text-xs font-sans leading-tight mt-0.5 truncate ${
+                      isActive ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {option.subtitle}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
+      </div>
 
-        <div className="space-y-3">
-          {ROLE_CARDS.map((card) => (
-            <button
-              key={card.value}
-              type="button"
-              onClick={() => selectRole(card.value)}
-              className="group w-full rounded-sm border border-border bg-card p-4 sm:p-5 text-left transition-all hover:border-primary/35 hover:bg-primary/5 focus:outline-none focus:ring-1 focus:ring-primary/20 shadow-sm"
-            >
-              <div className="space-y-1">
-                <p className="font-semibold text-foreground transition-colors group-hover:text-primary">
-                  {card.title}
-                </p>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {card.description}
-                </p>
+      {/* Role-Specific Entry Section */}
+      <div ref={roleHeaderRef}>
+        {role === 'enthusiast' ? (
+          <div className="space-y-4">
+            <GoogleAuthButton
+              text="Sign up with Google"
+              onError={(err) => setError(err || null)}
+            />
+            <div className="relative flex items-center justify-center">
+              <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                <span className="w-full border-t border-border" />
               </div>
-            </button>
-          ))}
-        </div>
-
-        {error && (
-          <p className="rounded-sm border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error}
+              <span className="relative bg-card px-3 text-xs font-sans text-muted-foreground">
+                Or register with email
+              </span>
+            </div>
+          </div>
+        ) : (
+          <p className="rounded-lg border border-border bg-background p-4 text-xs font-sans text-muted-foreground leading-relaxed">
+            Historian accounts use email registration and a Google Scholar profile for administrator credential verification.
           </p>
         )}
       </div>
-    );
-  }
 
-  return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 rounded-sm bg-primary/10 px-3 py-1 text-xs font-medium text-primary border border-primary/20">
-          {role === 'enthusiast' ? 'History enthusiast' : 'Academic Historian'}
-        </span>
-        <button
-          type="button"
-          onClick={() => { setStep('role'); setError(null); }}
-          className="text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-primary hover:underline"
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs font-sans text-destructive flex items-start gap-2 leading-relaxed"
         >
-          Change
-        </button>
-      </div>
+          <HugeiconsIcon icon={AlertCircleIcon} size={16} className="shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor="display-name" className="block text-sm font-medium text-muted-foreground">
-            Your name
+        <div className="space-y-2">
+          <label
+            htmlFor="display-name"
+            className="block text-xs font-sans font-medium text-foreground"
+          >
+            Full name
           </label>
           <input
             id="display-name"
@@ -188,13 +304,16 @@ export default function SignUpForm() {
             autoComplete="name"
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            placeholder="e.g. Maria Santos"
+            placeholder="Maria Santos"
             className={inputClasses}
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="signup-email" className="block text-sm font-medium text-muted-foreground">
+        <div className="space-y-2">
+          <label
+            htmlFor="signup-email"
+            className="block text-xs font-sans font-medium text-foreground"
+          >
             Email address
           </label>
           <input
@@ -204,13 +323,16 @@ export default function SignUpForm() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            placeholder="name@institution.edu"
             className={inputClasses}
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="signup-password" className="block text-sm font-medium text-muted-foreground">
+        <div className="space-y-2">
+          <label
+            htmlFor="signup-password"
+            className="block text-xs font-sans font-medium text-foreground"
+          >
             Password
           </label>
           <div className="relative">
@@ -222,27 +344,39 @@ export default function SignUpForm() {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 8 characters"
-              className="block w-full rounded-sm border border-border bg-background pl-4 pr-11 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 transition-colors shadow-[inset_1px_1px_3px_rgba(0,0,0,0.06)] focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/50"
+              placeholder="Minimum 8 characters"
+              className={`${inputClasses} pr-11`}
             />
             <button
               type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus:outline-none transition-colors"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-colors duration-150 cursor-pointer"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
-              {showPassword ? (
-                <EyeOff className="size-4 text-muted-foreground" />
-              ) : (
-                <Eye className="size-4 text-muted-foreground" />
-              )}
+              <HugeiconsIcon
+                icon={showPassword ? ViewOffSlashIcon : ViewIcon}
+                size={16}
+              />
             </button>
+          </div>
+          <div className="flex items-center justify-between text-xs font-mono tabular-nums">
+            <span className={passwordValid ? 'text-sage' : 'text-muted-foreground'}>
+              8 characters minimum
+            </span>
+            {password.length > 0 && (
+              <span className={passwordValid ? 'text-sage' : 'text-muted-foreground'}>
+                {password.length}/8
+              </span>
+            )}
           </div>
         </div>
 
         {role === 'historian' && (
-          <div className="space-y-1.5">
-            <label htmlFor="scholar-url" className="block text-sm font-medium text-muted-foreground">
+          <div ref={scholarFieldRef} className="space-y-2">
+            <label
+              htmlFor="scholar-url"
+              className="block text-xs font-sans font-medium text-foreground"
+            >
               Google Scholar profile
             </label>
             <input
@@ -254,25 +388,22 @@ export default function SignUpForm() {
               placeholder="https://scholar.google.com/citations?user=..."
               className={inputClasses}
             />
-            <p className="text-xs text-muted-foreground">
-              An admin will review your profile to verify your credentials
-              and grant Contributor access.
+            <p className="text-xs font-sans text-muted-foreground leading-relaxed">
+              An archive administrator reviews your publications before granting Contributor access.
             </p>
           </div>
-        )}
-
-        {error && (
-          <p className="rounded-sm border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error}
-          </p>
         )}
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-sm bg-primary text-primary-foreground font-semibold px-4 py-2.5 text-sm uppercase tracking-widest border-t border-l border-t-white/20 border-l-white/20 border-b-2 border-r-2 border-b-black/30 border-r-black/30 shadow-[1px_1px_3px_rgba(0,0,0,0.15)] hover:bg-foreground hover:text-background active:border-t-2 active:border-l-2 active:border-b active:border-r active:border-t-black/30 active:border-l-black/30 active:border-b-white/20 active:border-r-white/20 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all duration-100 disabled:pointer-events-none disabled:opacity-50"
+          className="w-full h-11 inline-flex items-center justify-center rounded-lg bg-primary text-primary-foreground font-sans text-sm font-medium hover:bg-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
         >
-          {loading ? 'Creating account...' : 'Create account'}
+          {loading
+            ? 'Creating account'
+            : role === 'historian'
+            ? 'Apply as historian'
+            : 'Create account'}
         </button>
       </form>
     </div>

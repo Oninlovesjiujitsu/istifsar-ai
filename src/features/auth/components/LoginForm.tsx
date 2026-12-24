@@ -1,16 +1,29 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/src/lib/supabase/client';
-import { Eye, EyeOff } from 'lucide-react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  AlertCircleIcon,
+  ViewIcon,
+  ViewOffSlashIcon,
+} from '@hugeicons/core-free-icons';
 import GoogleAuthButton from './GoogleAuthButton';
 
-export default function LoginForm() {
+type Props = {
+  initialError?: string | null;
+};
+
+const inputClasses =
+  'block w-full h-11 rounded-lg border border-border bg-background px-4 text-sm font-sans text-foreground placeholder:text-muted-foreground/60 transition-colors duration-150 focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/20';
+
+export default function LoginForm({ initialError = null }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
 
   const supabase = createClient();
 
@@ -50,20 +63,36 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <GoogleAuthButton onError={(err) => setError(err || null)} />
 
-      <div className="relative my-4 flex items-center justify-center">
-        <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t border-border/60" />
+      <div className="relative flex items-center justify-center">
+        <div className="absolute inset-0 flex items-center" aria-hidden="true">
+          <span className="w-full border-t border-border" />
         </div>
-        <span className="relative bg-card px-2 text-xs uppercase tracking-wider text-muted-foreground/70 font-medium">
+        <span className="relative bg-card px-3 text-xs font-sans text-muted-foreground">
           Or with email
         </span>
       </div>
 
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs font-sans text-destructive flex items-start gap-2 leading-relaxed"
+        >
+          <HugeiconsIcon icon={AlertCircleIcon} size={16} className="shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
+        <div className="space-y-2">
+          <label
+            htmlFor="email"
+            className="block text-xs font-sans font-medium text-foreground"
+          >
+            Email address
+          </label>
           <input
             id="email"
             type="email"
@@ -71,48 +100,57 @@ export default function LoginForm() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email address"
-            className="block w-full rounded-sm border border-border bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 transition-colors shadow-[inset_1px_1px_3px_rgba(0,0,0,0.06)] focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/50"
+            placeholder="name@institution.edu"
+            className={inputClasses}
           />
         </div>
 
-        <div className="relative">
-          <input
-            id="password"
-            type={showPassword ? 'text' : 'password'}
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
-            className="block w-full rounded-sm border border-border bg-background pl-4 pr-11 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 transition-colors shadow-[inset_1px_1px_3px_rgba(0,0,0,0.06)] focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/50"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus:outline-none transition-colors"
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
-          >
-            {showPassword ? (
-              <EyeOff className="size-4 text-muted-foreground" />
-            ) : (
-              <Eye className="size-4 text-muted-foreground" />
-            )}
-          </button>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="password"
+              className="block text-xs font-sans font-medium text-foreground"
+            >
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-sans text-muted-foreground hover:text-foreground transition-colors duration-150 underline underline-offset-4 decoration-border hover:decoration-foreground"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password"
+              className={`${inputClasses} pr-11`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-colors duration-150 cursor-pointer"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              <HugeiconsIcon
+                icon={showPassword ? ViewOffSlashIcon : ViewIcon}
+                size={16}
+              />
+            </button>
+          </div>
         </div>
-
-        {error && (
-          <p className="rounded-sm border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error}
-          </p>
-        )}
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-sm bg-primary text-primary-foreground font-semibold px-4 py-2.5 text-sm uppercase tracking-widest border-t border-l border-t-white/20 border-l-white/20 border-b-2 border-r-2 border-b-black/30 border-r-black/30 shadow-[1px_1px_3px_rgba(0,0,0,0.15)] hover:bg-foreground hover:text-background active:border-t-2 active:border-l-2 active:border-b active:border-r active:border-t-black/30 active:border-l-black/30 active:border-b-white/20 active:border-r-white/20 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all duration-100 disabled:pointer-events-none disabled:opacity-50"
+          className="w-full h-11 inline-flex items-center justify-center rounded-lg bg-primary text-primary-foreground font-sans text-sm font-medium hover:bg-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
         >
-          {loading ? 'Signing in...' : 'Sign in'}
+          {loading ? 'Signing in' : 'Sign in'}
         </button>
       </form>
     </div>

@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { createClient } from '@/src/lib/supabase/client';
-import { Loader2 } from 'lucide-react';
 
 interface GoogleAuthButtonProps {
   onError?: (error: string) => void;
@@ -34,7 +33,7 @@ export default function GoogleAuthButton({
       }
     } catch (err: unknown) {
       setLoading(false);
-      onError?.(err instanceof Error ? err.message : 'Failed to initiate Google sign in.');
+      onError?.(err instanceof Error ? err.message : 'Failed to initiate Google sign in');
     }
   }
 
@@ -43,12 +42,31 @@ export default function GoogleAuthButton({
       type="button"
       onClick={handleGoogleSignIn}
       disabled={loading}
-      className="relative flex w-full items-center justify-center gap-3 rounded-sm border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground shadow-[1px_1px_3px_rgba(0,0,0,0.08)] transition-all hover:border-foreground/30 hover:bg-accent/50 focus:outline-none focus:ring-1 focus:ring-primary/30 active:translate-y-[1px] disabled:pointer-events-none disabled:opacity-50"
+      className="flex w-full h-11 items-center justify-center gap-3 rounded-lg border border-border bg-background px-4 text-sm font-sans font-medium text-foreground transition-colors duration-150 hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
     >
       {loading ? (
-        <Loader2 className="size-4 animate-spin text-muted-foreground" />
+        <svg
+          className="size-4 animate-spin text-muted-foreground"
+          fill="none"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <circle
+            className="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="4"
+          />
+          <path
+            className="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+          />
+        </svg>
       ) : (
-        <svg className="size-4" viewBox="0 0 24 24">
+        <svg className="size-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
           <path
             fill="#4285F4"
             d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -67,7 +85,7 @@ export default function GoogleAuthButton({
           />
         </svg>
       )}
-      <span>{loading ? 'Connecting...' : text}</span>
+      <span>{loading ? 'Connecting' : text}</span>
     </button>
   );
 }
