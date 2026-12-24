@@ -1,115 +1,195 @@
 'use client';
 
-import { useState } from 'react';
-import dynamic from 'next/dynamic';
-import { motion } from 'motion/react';
+import { useState, useRef } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Shield01Icon,
   BalanceScaleIcon,
   ChartBarIncreasingIcon,
 } from '@hugeicons/core-free-icons';
+import {
+  gsap,
+  useGSAP,
+  Flip,
+  GSAP_EASE,
+  MOTION_QUERY,
+  createScrollMaskedHeading,
+} from '@/src/lib/gsap';
+import AgoncilloDiagram, { type AgoncilloDiagramState } from './AgoncilloDiagram';
 
-// Dynamic import for the 3D Canvas to prevent SSR (hydration mismatch) errors
-const AgoncilloCanvasClient = dynamic(
-  () => import('./AgoncilloCanvas'),
-  { ssr: false }
-);
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0 },
-};
-
-const viewport = { once: true, amount: 0.2 as const };
-
-const valueProps = [
+const valueProps: {
+  id: Exclude<AgoncilloDiagramState, 'none'>;
+  numeral: string;
+  icon: typeof Shield01Icon;
+  title: string;
+  text: string;
+}[] = [
   {
-    id: 'constraint' as const,
+    id: 'constraint',
+    numeral: '01',
     icon: Shield01Icon,
     title: 'The Agoncillo Principle',
-    text: 'Our AI engine adheres to strict historiographical boundaries—built exclusively on the indexed writings and verified publications of trustworthy historians.',
+    text: 'Built strictly within historiographical boundaries, drawing exclusively from the indexed writings and verified publications of credentialed historians.',
   },
   {
-    id: 'contention' as const,
+    id: 'contention',
+    numeral: '02',
     icon: BalanceScaleIcon,
     title: 'Nodes of Contention',
-    text: 'Identify conflicting historical perspectives as documented across scholar literature. Istifsar highlights discrepancies to facilitate critical debate.',
+    text: 'Surfaces conflicting historical interpretations across scholarly literature so readers can evaluate primary arguments side by side.',
   },
   {
-    id: 'citation' as const,
+    id: 'citation',
+    numeral: '03',
     icon: ChartBarIncreasingIcon,
     title: 'The Citation Economy',
-    text: 'Every synthesized response is anchored to verified historian texts, connecting insights directly to page-level citations.',
+    text: 'Every synthesized answer traces directly to published historian texts, anchoring claims to verifiable page-level citations.',
   },
 ];
 
 export default function AgoncilloSection() {
-  const [activeTab, setActiveTab] = useState<'none' | 'constraint' | 'contention' | 'citation'>('none');
+  const [activeTab, setActiveTab] = useState<AgoncilloDiagramState>('constraint');
+  const sectionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const flipStateRef = useRef<ReturnType<typeof Flip.getState> | null>(null);
+  const hasMountedFlipRef = useRef(false);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      mm.add(MOTION_QUERY, () => {
+        const revertHeading = createScrollMaskedHeading(
+          headingRef.current,
+          sectionRef.current
+        );
+
+        gsap.from('[data-reveal]', {
+          y: 10,
+          opacity: 0,
+          duration: 0.45,
+          stagger: 0.06,
+          ease: GSAP_EASE,
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 78%',
+            once: true,
+          },
+        });
+
+        return () => {
+          revertHeading();
+        };
+      });
+    },
+    { scope: sectionRef }
+  );
+
+  // React-safe Flip animation for the active vertical oxblood marker
+  useGSAP(
+    () => {
+      if (!hasMountedFlipRef.current) {
+        hasMountedFlipRef.current = true;
+        return;
+      }
+
+      const mm = gsap.matchMedia();
+
+      mm.add(MOTION_QUERY, () => {
+        if (flipStateRef.current) {
+          Flip.from(flipStateRef.current, {
+            duration: 0.24,
+            ease: GSAP_EASE,
+            targets: '[data-flip-id="agoncillo-active-bar"]',
+          });
+          flipStateRef.current = null;
+        }
+      });
+
+      return () => {
+        flipStateRef.current = null;
+      };
+    },
+    { scope: sectionRef, dependencies: [activeTab] }
+  );
+
+  const handleSelectPrinciple = (id: Exclude<AgoncilloDiagramState, 'none'>) => {
+    if (id === activeTab) return;
+    const bar = sectionRef.current?.querySelector('[data-flip-id="agoncillo-active-bar"]');
+    if (bar) {
+      flipStateRef.current = Flip.getState(bar);
+    }
+    setActiveTab(id);
+  };
 
   return (
-    <section id="agoncillo" className="bg-surface-vault pt-16 sm:pt-24 pb-20 sm:pb-32 px-4 sm:px-6 md:px-12 scroll-mt-20">
-      <motion.div
-        variants={fadeUp}
-        initial="hidden"
-        whileInView="visible"
-        viewport={viewport}
-        transition={{ duration: 0.8, ease: 'easeOut' }}
-        className="max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-12 lg:gap-16 items-center"
-      >
-        {/* Left Column: Text Content and Interactive Value Cards */}
-        <div className="lg:col-span-6 xl:col-span-7 flex flex-col space-y-6 sm:space-y-10">
-          <div>
-            <h2 className="font-heading text-2xl sm:text-4xl md:text-5xl text-foreground mb-3 sm:mb-4">
-              Rigorous Epistemic Standards
+    <section
+      id="agoncillo"
+      ref={sectionRef}
+      className="bg-background py-20 sm:py-28 px-6 scroll-mt-16"
+    >
+      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+        {/* Left Column: Principles */}
+        <div className="lg:col-span-6 flex flex-col">
+          <div className="mb-8 sm:mb-10">
+            <p data-reveal className="text-xs font-mono text-muted-foreground mb-3 tabular-nums">
+              § 03 · Epistemic standards
+            </p>
+            <h2
+              ref={headingRef}
+              className="font-heading font-normal text-3xl sm:text-4xl text-foreground tracking-[-0.015em] leading-[1.18] mb-4"
+            >
+              Rigorous epistemic standards
             </h2>
-            <p className="text-xs sm:text-base text-muted-foreground max-w-xl leading-relaxed">
-              History is not built on speculative AI generation, but on verified archival records. We enforce these structural principles to ground every insight in source literature.
+            <p
+              data-reveal
+              className="text-sm sm:text-base font-sans text-muted-foreground leading-relaxed max-w-xl"
+            >
+              History is not built on speculative generation, but on verified archival records. Select a principle to inspect how each safeguard behaves.
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 sm:gap-4">
+          <div className="flex flex-col gap-3">
             {valueProps.map((prop) => {
               const isActive = activeTab === prop.id;
               return (
                 <button
                   key={prop.id}
                   type="button"
-                  onClick={() => setActiveTab((prev) => (prev === prop.id ? 'none' : prop.id))}
-                  onMouseEnter={() => {
-                    if (window.matchMedia('(hover: hover)').matches) {
-                      setActiveTab(prop.id);
-                    }
-                  }}
-                  onMouseLeave={() => {
-                    if (window.matchMedia('(hover: hover)').matches) {
-                      setActiveTab('none');
-                    }
-                  }}
-                  className={`w-full text-left flex flex-row items-start gap-3 sm:gap-4 p-4 sm:p-5 rounded-md border transition-all duration-300 select-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 ${isActive
-                      ? 'bg-card border-primary shadow-sm translate-x-1 sm:translate-x-3'
-                      : 'bg-card/40 border-border/50 hover:bg-card/70 hover:border-border'
-                    }`}
+                  data-reveal
+                  aria-pressed={isActive}
+                  onClick={() => handleSelectPrinciple(prop.id)}
+                  className={`relative w-full text-left flex items-start gap-4 p-5 rounded-xl border transition-[background-color,border-color] duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 ${
+                    isActive
+                      ? 'bg-card border-primary/50'
+                      : 'bg-background border-border/60 hover:bg-card/50 hover:border-border'
+                  }`}
                 >
-                  <div className={`p-2.5 sm:p-3 rounded-sm border transition-colors duration-300 shrink-0 ${isActive
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-background text-primary border-border'
-                    }`}>
-                    <HugeiconsIcon icon={prop.icon} size={20} />
+                  {isActive && (
+                    <span
+                      data-flip-id="agoncillo-active-bar"
+                      aria-hidden="true"
+                      className="absolute left-0 top-3.5 bottom-3.5 w-[2px] rounded-full bg-primary"
+                    />
+                  )}
+                  <div className="w-5 shrink-0 pt-0.5 flex justify-center">
+                    <HugeiconsIcon
+                      icon={prop.icon}
+                      size={18}
+                      className={isActive ? 'text-primary' : 'text-muted-foreground'}
+                    />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <h4 className="font-heading text-sm sm:text-lg text-foreground font-semibold">
+                    <div className="flex items-baseline justify-between gap-3 mb-1.5">
+                      <h3 className="font-heading font-medium text-lg text-foreground leading-snug">
                         {prop.title}
-                      </h4>
-                      <span className={`text-[9px] font-mono px-2 py-0.5 rounded-full uppercase tracking-wider transition-colors shrink-0 ${isActive
-                          ? 'bg-primary/20 text-primary font-bold'
-                          : 'bg-muted text-muted-foreground opacity-70'
-                        }`}>
-                        {isActive ? 'Active Node' : 'Tap to View'}
+                      </h3>
+                      <span className="text-xs font-mono tabular-nums text-muted-foreground shrink-0">
+                        {prop.numeral}
                       </span>
                     </div>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                    <p className="text-sm font-sans text-muted-foreground leading-relaxed">
                       {prop.text}
                     </p>
                   </div>
@@ -119,18 +199,11 @@ export default function AgoncilloSection() {
           </div>
         </div>
 
-        {/* Right Column: 3D Visualization Canvas Container */}
-        <div className="lg:col-span-6 xl:col-span-5 w-full flex items-center justify-center lg:sticky lg:top-24">
-          <div className="w-full max-w-[500px] h-[280px] sm:h-[400px] lg:h-[500px] bg-card/20 rounded-md border border-border/40 relative overflow-hidden parchment-texture">
-            {/* Subtle light vignette for WebGL context */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 bg-radial-[circle_at_center,transparent_40%,hsl(var(--background))_100%]" />
-
-            {/* Dynamic WebGL canvas */}
-            <AgoncilloCanvasClient activeTab={activeTab} />
-          </div>
+        {/* Right Column: GSAP DrawSVG Ink-on-Parchment Plate */}
+        <div data-reveal className="lg:col-span-6 w-full">
+          <AgoncilloDiagram activeTab={activeTab} />
         </div>
-      </motion.div>
+      </div>
     </section>
   );
 }
-

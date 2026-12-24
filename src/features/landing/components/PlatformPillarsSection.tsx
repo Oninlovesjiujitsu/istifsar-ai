@@ -1,144 +1,180 @@
 'use client';
 
-import { motion } from 'motion/react';
+import { useRef } from 'react';
 import Link from 'next/link';
 import { HugeiconsIcon } from '@hugeicons/react';
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import {
-  BookOpen02Icon,
-  BalanceScaleIcon,
-  HelpCircleIcon,
-  ArrowRight01Icon,
-  Shield01Icon,
-} from '@hugeicons/core-free-icons';
-import TiltCard from './TiltCard';
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 25 },
-  visible: { opacity: 1, y: 0 },
-};
+  gsap,
+  useGSAP,
+  GSAP_EASE,
+  GSAP_DURATION,
+  MOTION_QUERY,
+  createScrollMaskedHeading,
+} from '@/src/lib/gsap';
 
 const pillars = [
   {
     id: 'agoncillo-engine',
-    icon: BookOpen02Icon,
-    title: 'The Agoncillo Graph RAG Engine',
-    tagline: 'Custom Graph-Guided Archival Retrieval',
+    numeral: 'I',
+    title: 'Agoncillo Graph RAG Engine',
     description:
-      'Custom Graph RAG Engine — Traversing entity networks and historical relationships to retrieve multi-hop context that traditional search misses. Every answer links directly to verified source citations.',
+      'Traverses entity networks and historical relationships to retrieve multi-hop context that flat keyword search misses. Every answer cites verified source passages.',
     highlights: [
-      'Custom Graph-guided entity traversal',
+      'Graph-guided entity traversal',
       'Page-level citation anchoring',
-      'Multi-hop relationship reasoning',
+      'Multi-hop relationship resolution',
     ],
-    ctaText: 'Test Agoncillo Engine',
+    ctaText: 'Test Agoncillo engine',
     ctaHref: '/explore',
   },
   {
     id: 'contention-explorer',
-    icon: BalanceScaleIcon,
-    title: 'Nodes of Contention Explorer',
-    tagline: 'Mapping Historical Debates',
+    numeral: 'II',
+    title: 'Nodes of Contention',
     description:
-      'History is rarely monolithic. Istifsar maps documented conflicting perspectives side-by-side, displaying evidence weights and key historian positions without forcing false consensus.',
+      'History is rarely monolithic. Istifsar surfaces documented conflicting perspectives side by side, showing evidence context without forcing a false consensus.',
     highlights: [
-      'Side-by-side argument analysis',
+      'Side-by-side argument comparison',
       'Documented evidence weighting',
-      'Historical context timeline',
+      'Historical context mapping',
     ],
-    ctaText: 'Explore Contention Graph',
+    ctaText: 'Explore contention graph',
     ctaHref: '/explore',
   },
   {
     id: 'research-bounties',
-    icon: HelpCircleIcon,
+    numeral: 'III',
     title: 'Research Bounties & Gaps',
-    tagline: 'Crowdsourced Scholarly Inquiry',
     description:
-      'When readers encounter undocumented historical gaps or missing primary sources, they can post research requests and fund bounties for verified historians to investigate and catalog.',
+      'When readers encounter undocumented gaps or missing primary sources, they post research requests for verified historians to investigate and catalog.',
     highlights: [
       'Community research request board',
       'Historical gap categorization',
-      'Historian bounty fulfillment',
+      'Verified historian fulfillment',
     ],
-    ctaText: 'Browse Research Requests',
+    ctaText: 'Browse research requests',
     ctaHref: '/explore',
   },
 ];
 
 export default function PlatformPillarsSection() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      mm.add(MOTION_QUERY, () => {
+        const revertHeading = createScrollMaskedHeading(
+          headingRef.current,
+          sectionRef.current
+        );
+
+        gsap.from('[data-rule]', {
+          scaleX: 0,
+          transformOrigin: 'left center',
+          duration: GSAP_DURATION.reveal,
+          stagger: 0.08,
+          ease: GSAP_EASE,
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 80%',
+            once: true,
+          },
+        });
+
+        gsap.from('[data-reveal]', {
+          y: 10,
+          opacity: 0,
+          duration: 0.45,
+          stagger: 0.06,
+          ease: GSAP_EASE,
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 78%',
+            once: true,
+          },
+        });
+
+        return () => {
+          revertHeading();
+        };
+      });
+    },
+    { scope: sectionRef }
+  );
+
   return (
-    <section id="pillars" className="py-16 sm:py-24 px-4 sm:px-6 md:px-12 bg-background scroll-mt-20">
+    <section
+      id="pillars"
+      ref={sectionRef}
+      className="py-20 sm:py-28 px-6 bg-background scroll-mt-16"
+    >
       <div className="max-w-6xl mx-auto">
-        <motion.div
-          variants={fadeUp}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-10 sm:mb-16"
-        >
-          <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-primary bg-primary/10 px-3 py-1 rounded-full mb-3 sm:mb-4">
-            Platform Features
-          </div>
-          <h2 className="font-heading text-2xl sm:text-4xl md:text-5xl text-foreground mb-3 sm:mb-4">
-            How Istifsar AI Transforms Historical Research
-          </h2>
-          <p className="max-w-2xl mx-auto text-muted-foreground text-xs sm:text-base leading-relaxed px-2">
-            Engineered to significantly reduce hallucination risks, map historiographical debates, and bridge history enthusiasts with verified scholar literature.
+        <div className="max-w-2xl mb-10 sm:mb-14">
+          <p data-reveal className="text-xs font-mono text-muted-foreground mb-3 tabular-nums">
+            § 01 · Capabilities
           </p>
-        </motion.div>
+          <h2
+            ref={headingRef}
+            className="font-heading font-normal text-3xl sm:text-4xl text-foreground tracking-[-0.015em] leading-[1.18] mb-4"
+          >
+            Built for verifiable historical research
+          </h2>
+          <p data-reveal className="text-sm sm:text-base font-sans text-muted-foreground leading-relaxed">
+            Designed to lower hallucination risk, surface historiographical debates, and connect readers directly to published scholar literature.
+          </p>
+        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 perspective-1000">
-          {pillars.map((pillar, idx) => (
-            <motion.div
+        <div data-rule className="h-px bg-border/80 w-full" />
+
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border/70">
+          {pillars.map((pillar) => (
+            <article
               key={pillar.id}
-              variants={fadeUp}
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.6, delay: idx * 0.15 }}
+              data-reveal
+              className="py-8 md:py-10 md:px-8 first:md:pl-0 last:md:pr-0 flex flex-col justify-between gap-6"
             >
-              <TiltCard className="flex flex-col h-full bg-card rounded-xl border border-border/60 p-5 sm:p-8 shadow-sm hover:border-primary/50 hover:shadow-xl transition-all h-full">
-                <div className="p-3 rounded-md bg-primary/10 text-primary w-fit mb-5 sm:mb-6 group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-300">
-                  <HugeiconsIcon icon={pillar.icon} size={24} />
+              <div>
+                <div className="text-xs font-mono text-muted-foreground mb-4">
+                  {pillar.numeral}
                 </div>
 
-                <div className="text-[11px] uppercase font-mono tracking-wider text-primary mb-1 font-semibold">
-                  {pillar.tagline}
-                </div>
-
-                <h3 className="font-heading text-lg sm:text-xl text-foreground mb-2.5 sm:mb-3 font-semibold">
+                <h3 className="font-heading font-medium text-xl text-foreground mb-3 leading-snug">
                   {pillar.title}
                 </h3>
 
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-6 flex-1">
+                <p className="text-sm font-sans text-muted-foreground leading-relaxed">
                   {pillar.description}
                 </p>
 
-                <div className="space-y-2 mb-6 sm:mb-8 pt-4 border-t border-border/40">
-                  {pillar.highlights.map((item, i) => (
-                    <div key={i} className="flex items-center gap-2 text-xs text-foreground/80 font-medium">
-                      <HugeiconsIcon icon={Shield01Icon} size={14} className="text-primary shrink-0" />
+                <ul className="mt-6 divide-y divide-border/50 border-t border-border/50 text-xs sm:text-sm font-sans text-foreground/85">
+                  {pillar.highlights.map((item) => (
+                    <li key={item} className="py-2.5 flex items-center gap-2.5">
+                      <span className="text-muted-foreground font-mono" aria-hidden="true">
+                        —
+                      </span>
                       <span>{item}</span>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
+              </div>
 
-                <Link
-                  href={pillar.ctaHref}
-                  className="inline-flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-primary group-hover:text-foreground transition-colors pt-3 border-t border-border/30 min-h-[40px]"
-                >
-                  <span>{pillar.ctaText}</span>
-                  <HugeiconsIcon
-                    icon={ArrowRight01Icon}
-                    size={16}
-                    className="group-hover:translate-x-1 transition-transform"
-                  />
-                </Link>
-              </TiltCard>
-            </motion.div>
+              <Link
+                href={pillar.ctaHref}
+                className="inline-flex items-center gap-1.5 text-sm font-sans font-medium text-primary hover:text-foreground transition-colors duration-150 w-fit"
+              >
+                <span>{pillar.ctaText}</span>
+                <HugeiconsIcon icon={ArrowRight01Icon} size={15} />
+              </Link>
+            </article>
           ))}
         </div>
+
+        <div data-rule data-rule-bottom className="h-px bg-border/80 w-full" />
       </div>
     </section>
   );

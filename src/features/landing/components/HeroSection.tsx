@@ -1,125 +1,116 @@
 'use client';
 
-import { memo } from 'react';
-import { motion } from 'motion/react';
-import { TypeAnimation } from 'react-type-animation';
-import { ArrowDown } from 'lucide-react';
+import { useRef } from 'react';
+import Link from 'next/link';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { gsap, useGSAP, SplitText, GSAP_EASE, GSAP_DURATION, MOTION_QUERY } from '@/src/lib/gsap';
 import HeroDemoPreview from './HeroDemoPreview';
 
-const TypewriterText = memo(function TypewriterText() {
-  return (
-    <TypeAnimation
-      sequence={[
-        'in Historian Writings.',
-        2500,
-        'in Archival Literature.',
-        2500,
-        'in Verified Documents.',
-        2500,
-      ]}
-      wrapper="span"
-      speed={30}
-      repeat={Infinity}
-      className="inline-block max-w-full"
-    />
-  );
-});
-
 export default function HeroSection() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const headlineRef = useRef<HTMLHeadingElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      mm.add(MOTION_QUERY, () => {
+        let split: SplitText | undefined;
+        let cancelled = false;
+
+        document.fonts.ready.then(() => {
+          if (cancelled || !headlineRef.current) return;
+
+          split = SplitText.create(headlineRef.current, {
+            type: 'lines',
+            mask: 'lines',
+            linesClass: 'pb-1 -mb-1',
+            autoSplit: true,
+            onSplit(self) {
+              return gsap.from(self.lines, {
+                yPercent: 100,
+                opacity: 0,
+                duration: GSAP_DURATION.reveal,
+                stagger: 0.06,
+                ease: GSAP_EASE,
+                clearProps: 'transform,opacity',
+              });
+            },
+          });
+        });
+
+        gsap.from('[data-hero-enter]', {
+          y: 10,
+          opacity: 0,
+          duration: 0.45,
+          stagger: 0.06,
+          delay: 0.12,
+          ease: GSAP_EASE,
+          clearProps: 'transform,opacity',
+        });
+
+        return () => {
+          cancelled = true;
+          split?.revert();
+        };
+      });
+    },
+    { scope: sectionRef }
+  );
+
   return (
-    <section id="hero" className="relative min-h-[90vh] flex flex-col items-center justify-center pt-24 sm:pt-28 md:pt-32 pb-16 sm:pb-24 px-4 sm:px-6 md:px-12 overflow-hidden">
-      <div className="absolute inset-0 z-0 pointer-events-none">
-        {/* Soft, warm spotlight gradient simulating a reading lamp on a desk */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_hsl(43_60%_98%)_0%,_hsl(var(--background))_100%)] opacity-80" />
-      </div>
-
-      <div className="relative z-10 max-w-5xl text-center w-full">
-        {/* Custom Graph RAG Badge */}
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-mono uppercase tracking-widest text-primary bg-primary/10 border border-primary/20 px-3.5 sm:px-4 py-1.5 rounded-full mb-6 shadow-sm"
-        >
-          <span className="shrink-0">🕸️</span>
-          <span>Powered by Custom Graph RAG &amp; Grounded Archival Retrieval</span>
-        </motion.div>
-
-        <motion.h1
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 0.4, ease: 'easeOut' }}
-          className="font-heading text-3xl sm:text-5xl md:text-6xl lg:text-7xl text-primary leading-[1.15] mb-4 sm:mb-8 tracking-tight break-words"
-        >
-          Unearth Truth Anchored <br className="hidden sm:inline" />
-          <motion.span
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 1, delay: 0.6 }}
-            className="italic font-light font-serif text-foreground inline-block mt-1 sm:mt-0"
+    <section
+      id="hero"
+      ref={sectionRef}
+      className="relative pt-28 sm:pt-36 pb-16 sm:pb-24 px-6 bg-background"
+    >
+      <div className="max-w-5xl mx-auto">
+        {/* Monograph Header */}
+        <div className="max-w-3xl">
+          <p
+            data-hero-enter
+            className="text-xs font-mono text-muted-foreground mb-5"
           >
-            <TypewriterText />
-          </motion.span>
-        </motion.h1>
+            Philippine historiography · Graph-grounded retrieval
+          </p>
 
-        <motion.p
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 0.6, ease: 'easeOut' }}
-          className="text-sm sm:text-lg md:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed mb-8 sm:mb-12 px-2 font-sans"
-        >
-          Driven by a custom-built Graph RAG engine over trustworthy historian publications. Traversing entity networks, mapping documented node contentions, and minimizing ungrounded AI speculation.
-        </motion.p>
-
-        {/* Dual CTAs */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.8 }}
-          className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-5 mb-10 sm:mb-14 w-full max-w-md sm:max-w-none mx-auto px-2"
-        >
-          <a
-            href="/explore"
-            className="w-full sm:w-auto inline-flex items-center justify-center bg-primary text-primary-foreground px-6 sm:px-8 py-3.5 sm:py-4 rounded-md text-xs sm:text-sm font-semibold uppercase tracking-widest hover:bg-foreground hover:text-background shadow-md transition-all duration-200 group text-center"
+          <h1
+            ref={headlineRef}
+            className="font-heading font-normal text-4xl sm:text-5xl lg:text-[60px] leading-[1.06] tracking-[-0.02em] text-foreground"
           >
-            Explore Archives &amp; Debates
-            <span className="ml-2 group-hover:translate-x-1 transition-transform">→</span>
-          </a>
+            Historical inquiry anchored in verified scholarship
+          </h1>
 
-          <a
-            href="/signup"
-            className="w-full sm:w-auto inline-flex items-center justify-center bg-transparent border border-primary text-primary px-6 sm:px-8 py-3.5 sm:py-4 rounded-md text-xs sm:text-sm font-semibold uppercase tracking-widest hover:bg-primary/10 transition-all duration-200 text-center"
+          <p
+            data-hero-enter
+            className="mt-5 font-sans text-base sm:text-lg text-muted-foreground leading-relaxed max-w-[36rem]"
           >
-            Join as Historian
-          </a>
-        </motion.div>
+            Istifsar traverses published historian works, maps competing archival claims, and cites every answer to the page.
+          </p>
 
-        {/* Interactive Live Query Preview */}
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1.0, delay: 1.0, ease: 'easeOut' }}
-        >
+          <div data-hero-enter className="mt-8 flex flex-wrap items-center gap-3">
+            <Link
+              href="/explore"
+              className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-primary text-primary-foreground text-sm font-sans font-medium hover:bg-foreground transition-colors duration-150 active:scale-[0.98]"
+            >
+              <span>Explore archives</span>
+              <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
+            </Link>
+
+            <Link
+              href="/signup"
+              className="inline-flex items-center justify-center h-11 px-5 rounded-lg bg-card border border-border text-foreground text-sm font-sans font-medium hover:border-foreground/40 transition-colors duration-150 active:scale-[0.98]"
+            >
+              Join as historian
+            </Link>
+          </div>
+        </div>
+
+        {/* Interactive Archival Inquiry Sheet */}
+        <div data-hero-enter className="mt-12 sm:mt-16">
           <HeroDemoPreview />
-        </motion.div>
-      </div>
-
-      {/* Scroll affordance */}
-      <div className="mt-16 flex flex-col items-center animate-bounce z-10">
-        <a
-          href="#pillars"
-          onClick={(e) => {
-            e.preventDefault();
-            document.getElementById('pillars')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
-          className="flex flex-col items-center justify-center p-4 min-w-[48px] min-h-[48px] text-muted-foreground hover:text-primary transition-colors duration-300 group cursor-pointer"
-          aria-label="Scroll down to platform features"
-        >
-          <span className="hidden sm:inline text-[10px] uppercase tracking-[0.2em] mb-2 font-serif font-light">
-            Scroll to Features
-          </span>
-          <ArrowDown className="h-5 w-5" />
-        </a>
+        </div>
       </div>
     </section>
   );

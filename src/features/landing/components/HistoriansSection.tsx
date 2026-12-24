@@ -1,65 +1,86 @@
 'use client';
 
+import { useRef } from 'react';
 import Link from 'next/link';
-import { motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { BookOpen02Icon } from '@hugeicons/core-free-icons';
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0 },
-};
-
-const viewport = { once: true, amount: 0.3 as const };
+import {
+  gsap,
+  useGSAP,
+  GSAP_EASE,
+  MOTION_QUERY,
+  createScrollMaskedHeading,
+} from '@/src/lib/gsap';
 
 export default function HistoriansSection() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      mm.add(MOTION_QUERY, () => {
+        const revertHeading = createScrollMaskedHeading(
+          headingRef.current,
+          sectionRef.current
+        );
+
+        gsap.from('[data-reveal]', {
+          y: 10,
+          opacity: 0,
+          duration: 0.45,
+          stagger: 0.06,
+          ease: GSAP_EASE,
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 80%',
+            once: true,
+          },
+        });
+
+        return () => {
+          revertHeading();
+        };
+      });
+    },
+    { scope: sectionRef }
+  );
+
   return (
     <section
       id="historians"
-      className="pt-16 sm:pt-24 pb-20 sm:pb-32 text-center max-w-4xl mx-auto px-4 sm:px-6 md:px-8 scroll-mt-20"
+      ref={sectionRef}
+      className="py-20 sm:py-28 px-6 text-center max-w-2xl mx-auto scroll-mt-16"
     >
-      <motion.h2
-        variants={fadeUp}
-        initial="hidden"
-        whileInView="visible"
-        viewport={viewport}
-        transition={{ duration: 1.0, ease: 'easeOut' }}
-        className="font-heading text-2xl sm:text-4xl md:text-5xl text-foreground mb-6 sm:mb-12"
-      >
-        History is not just preserved; it is understood.
-      </motion.h2>
+      <p data-reveal className="text-xs font-mono text-muted-foreground mb-4">
+        § 07 · Historian stewardship
+      </p>
 
-      <motion.p
-        variants={fadeUp}
-        initial="hidden"
-        whileInView="visible"
-        viewport={viewport}
-        transition={{ duration: 1.0, delay: 0.3, ease: 'easeOut' }}
-        className="text-muted-foreground mb-8 sm:mb-16 text-xs sm:text-base md:text-lg leading-relaxed px-2"
+      <h2
+        ref={headingRef}
+        className="font-heading font-normal text-3xl sm:text-4xl text-foreground tracking-[-0.015em] leading-[1.18] mb-5"
       >
-        Access to the Istifsar engine is by Admin Verification. We invite historians to help us curate the future of our shared past.
-      </motion.p>
+        History is not just preserved; it is understood
+      </h2>
 
-      <motion.div
-        variants={fadeUp}
-        initial="hidden"
-        whileInView="visible"
-        viewport={viewport}
-        transition={{ duration: 0.6, delay: 0.3, ease: 'easeOut' }}
-        className="w-full flex justify-center"
+      <p
+        data-reveal
+        className="text-sm sm:text-base font-sans text-muted-foreground leading-relaxed mb-8"
       >
+        Contributor access to the Istifsar archive is granted through admin verification. We invite credentialed historians to help steward the record.
+      </p>
+
+      <div data-reveal>
         <Link
           href="/signup"
-          className="w-full sm:w-auto inline-flex items-center justify-center bg-transparent border border-primary text-primary px-6 sm:px-8 md:px-12 py-3.5 sm:py-4 md:py-5 rounded-sm uppercase tracking-widest text-xs sm:text-sm font-semibold outline outline-1 outline-offset-2 outline-primary/30 hover:outline-primary/60 hover:bg-primary/5 transition-all group text-center"
+          className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-lg bg-card border border-primary/50 text-foreground text-sm font-sans font-medium hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors duration-150"
         >
-          Sign Up for Historian Access
-          <HugeiconsIcon
-            icon={BookOpen02Icon}
-            size={18}
-            className="ml-3 sm:ml-4 group-hover:translate-x-2 transition-transform duration-300 shrink-0"
-          />
+          <span>Sign up for historian access</span>
+          <HugeiconsIcon icon={BookOpen02Icon} size={16} />
         </Link>
-      </motion.div>
+      </div>
     </section>
   );
 }

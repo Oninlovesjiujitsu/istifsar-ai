@@ -1,285 +1,594 @@
 'use client';
 
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { useState, useRef } from 'react';
+import Link from 'next/link';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   BookOpen02Icon,
   BalanceScaleIcon,
   Search01Icon,
-  Shield01Icon,
   ArrowRight01Icon,
   DatabaseIcon,
-  HelpCircleIcon,
+  Shield01Icon,
 } from '@hugeicons/core-free-icons';
+import {
+  gsap,
+  useGSAP,
+  Flip,
+  SplitText,
+  GSAP_EASE,
+  GSAP_DURATION,
+  MOTION_QUERY,
+} from '@/src/lib/gsap';
 
 type PreviewTab = 'consensus' | 'contention' | 'citations';
+type QueryKey = 'rizal' | 'tejeros';
+
+type ContentionSide = {
+  title: string;
+  dotClass: string;
+  body: string;
+  authors: string;
+};
+
+type CitationItem = {
+  author: string;
+  year: string;
+  title: string;
+  publisher: string;
+  pages: string;
+};
+
+type SampleQuery = {
+  label: string;
+  question: string;
+  sourceSummary: string;
+  footnote: string;
+  contention: [ContentionSide, ContentionSide];
+  citations: CitationItem[];
+  previewNote: string;
+};
+
+const QUERIES: Record<QueryKey, SampleQuery> = {
+  rizal: {
+    label: 'Rizal (1896)',
+    question: 'Did Jose Rizal sign a retraction document before execution?',
+    sourceSummary: 'Synthesized from 4 published historian works (Guerrero, Schumacher, Coates, Zaide)',
+    footnote:
+      'Statements without a matching passage in the verified archive are withheld instead of extrapolated.',
+    contention: [
+      {
+        title: 'Authenticity position',
+        dotClass: 'bg-primary',
+        body: "Holds that the 1935 text matches Rizal's handwriting, supported by eyewitness accounts from Jesuit priests present at Fort Santiago (Fr. Balaguer, Fr. Viza).",
+        authors: 'Authors: Schumacher, Guerrero, Cavanna',
+      },
+      {
+        title: 'Skeptical position',
+        dotClass: 'bg-[#9e3f35]',
+        body: 'Notes spelling variations (“mi calidad” vs. “mi cualidad”) across published copies and emphasizes the 39-year delay before the manuscript surfaced.',
+        authors: 'Authors: Palma, Pascual, Hessel',
+      },
+    ],
+    citations: [
+      {
+        author: 'Schumacher, John N., S.J.',
+        year: '1991',
+        title: 'The Making of a Nation: Essays on Nineteenth-Century Philippine Nationalism',
+        publisher: 'Ateneo de Manila University Press',
+        pages: 'pp. 91–105',
+      },
+      {
+        author: 'Guerrero, Leon Ma.',
+        year: '1963',
+        title: 'The First Filipino: A Biography of José Rizal',
+        publisher: 'National Heroes Commission',
+        pages: 'pp. 420–445',
+      },
+      {
+        author: 'Pascual, Ricardo R.',
+        year: '1950',
+        title: 'Rizal Beyond the Grave: A Critical Study of Jose Rizal’s Retraction',
+        publisher: 'Luzon Publishing House',
+        pages: 'pp. 12–68',
+      },
+    ],
+    previewNote: 'Preview drawn from Philippine historiography',
+  },
+  tejeros: {
+    label: 'Tejeros (1897)',
+    question: 'Was the 1897 Tejeros Convention election marred by ballot fraud?',
+    sourceSummary: 'Synthesized from 3 published works (Agoncillo, Alvarez, Ricarte)',
+    footnote:
+      'Conflicting eyewitness memoirs and later syntheses remain linked to their originating pages.',
+    contention: [
+      {
+        title: 'Pre-filled ballot account',
+        dotClass: 'bg-[#9e3f35]',
+        body: 'Eyewitness accounts by Magdiwang delegates assert that some ballots handed out before voting were already inscribed with preferred Magdalo candidates.',
+        authors: 'Authors: Alvarez, Ricarte',
+      },
+      {
+        title: 'Factional confrontation account',
+        dotClass: 'bg-primary',
+        body: "Situates Bonifacio's annulment of the election within deep Magdiwang–Magdalo rivalry and Daniel Tirona's public objection to Bonifacio's legal credentials.",
+        authors: 'Authors: Agoncillo, Corpuz',
+      },
+    ],
+    citations: [
+      {
+        author: 'Agoncillo, Teodoro A.',
+        year: '1956',
+        title: 'The Revolt of the Masses: The Story of Bonifacio and the Katipunan',
+        publisher: 'University of the Philippines Press',
+        pages: 'pp. 206–218',
+      },
+      {
+        author: 'Alvarez, Santiago V.',
+        year: '1992',
+        title: 'The Katipunan and the Revolution: Memoirs of a General',
+        publisher: 'Ateneo de Manila University Press',
+        pages: 'pp. 82–89',
+      },
+      {
+        author: 'Ricarte, Artemio',
+        year: '1963',
+        title: 'Memoirs of General Artemio Ricarte',
+        publisher: 'National Heroes Commission',
+        pages: 'pp. 35–43',
+      },
+    ],
+    previewNote: 'Preview drawn from Philippine revolutionary memoirs',
+  },
+};
+
+const tabs: { id: PreviewTab; label: string; icon: typeof BookOpen02Icon }[] = [
+  { id: 'consensus', label: 'Historian synthesis', icon: BookOpen02Icon },
+  { id: 'contention', label: 'Nodes of contention', icon: BalanceScaleIcon },
+  { id: 'citations', label: 'Source citations', icon: DatabaseIcon },
+];
+
+const QUERY_KEYS: QueryKey[] = ['rizal', 'tejeros'];
+
+function SynthesisBody({ queryKey }: { queryKey: QueryKey }) {
+  if (queryKey === 'rizal') {
+    return (
+      <>
+        Historians remain divided into two scholarly traditions regarding Jose Rizal&apos;s alleged retraction document discovered in 1935 by Fr. Manuel Garcia. Scholars such as{' '}
+        <span
+          data-cite-chip
+          className="inline-block font-mono text-xs text-primary bg-primary/[0.07] px-1.5 py-0.5 rounded tabular-nums"
+        >
+          [Schumacher, 1991]
+        </span>{' '}
+        and{' '}
+        <span
+          data-cite-chip
+          className="inline-block font-mono text-xs text-primary bg-primary/[0.07] px-1.5 py-0.5 rounded tabular-nums"
+        >
+          [Guerrero, 1963]
+        </span>{' '}
+        conclude that the manuscript is authentic based on forensic handwriting analysis, viewing it as a return to personal faith rather than political surrender. Conversely, historians such as{' '}
+        <span
+          data-cite-chip
+          className="inline-block font-mono text-xs text-primary bg-primary/[0.07] px-1.5 py-0.5 rounded"
+        >
+          [Zafra]
+        </span>{' '}
+        and critical analysts point to textual discrepancies between the 1896 newspaper transcripts and the 1935 manuscript.
+      </>
+    );
+  }
+
+  return (
+    <>
+      Primary revolutionary memoirs by{' '}
+      <span
+        data-cite-chip
+        className="inline-block font-mono text-xs text-primary bg-primary/[0.07] px-1.5 py-0.5 rounded tabular-nums"
+      >
+        [Alvarez, 1927]
+      </span>{' '}
+      and{' '}
+      <span
+        data-cite-chip
+        className="inline-block font-mono text-xs text-primary bg-primary/[0.07] px-1.5 py-0.5 rounded tabular-nums"
+      >
+        [Ricarte, 1927]
+      </span>{' '}
+      report that ballots distributed at Tejeros were already filled out prior to voting, fuelling suspicion of organized manipulation. In contrast,{' '}
+      <span
+        data-cite-chip
+        className="inline-block font-mono text-xs text-primary bg-primary/[0.07] px-1.5 py-0.5 rounded tabular-nums"
+      >
+        [Agoncillo, 1956]
+      </span>{' '}
+      situates Bonifacio&apos;s annulment of the election within deep Magdiwang&ndash;Magdalo factional rivalry and Daniel Tirona&apos;s challenge to Bonifacio&apos;s credentials.
+    </>
+  );
+}
 
 export default function HeroDemoPreview() {
   const [activeTab, setActiveTab] = useState<PreviewTab>('consensus');
-  const [isQuerying, setIsQuerying] = useState(false);
+  const [queryKey, setQueryKey] = useState<QueryKey>('rizal');
+  const [runCount, setRunCount] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const flipStateRef = useRef<ReturnType<typeof Flip.getState> | null>(null);
+  const hasMountedTabRef = useRef(false);
 
-  const handleSimulateQuery = () => {
-    setIsQuerying(true);
-    setTimeout(() => {
-      setIsQuerying(false);
-    }, 600);
+  const currentQuery = QUERIES[queryKey];
+
+  // React-safe Flip animation for the active tab underline + tab panel fade
+  useGSAP(
+    () => {
+      if (!hasMountedTabRef.current) {
+        hasMountedTabRef.current = true;
+        return;
+      }
+
+      const mm = gsap.matchMedia();
+
+      mm.add(MOTION_QUERY, () => {
+        if (flipStateRef.current) {
+          Flip.from(flipStateRef.current, {
+            duration: 0.24,
+            ease: GSAP_EASE,
+            targets: '[data-flip-id="hero-tab-indicator"]',
+          });
+          flipStateRef.current = null;
+        }
+
+        if (panelRef.current) {
+          gsap.fromTo(
+            panelRef.current,
+            { opacity: 0, y: 6 },
+            {
+              opacity: 1,
+              y: 0,
+              duration: GSAP_DURATION.fast,
+              ease: GSAP_EASE,
+              clearProps: 'transform,opacity',
+            }
+          );
+        }
+      });
+
+      return () => {
+        flipStateRef.current = null;
+      };
+    },
+    { scope: containerRef, dependencies: [activeTab] }
+  );
+
+  // Choreographed live retrieval timeline triggered on Re-run or query switch
+  useGSAP(
+    () => {
+      if (runCount === 0) return;
+
+      const mm = gsap.matchMedia();
+
+      mm.add(MOTION_QUERY, () => {
+        let split: SplitText | undefined;
+        let cancelled = false;
+
+        // 1. Sweep progress hairline across top edge of the panel
+        const sweep = containerRef.current?.querySelector('[data-sweep-bar]');
+        if (sweep) {
+          gsap
+            .timeline()
+            .set(sweep, { scaleX: 0, opacity: 1 })
+            .to(sweep, { scaleX: 1, duration: 0.36, ease: GSAP_EASE })
+            .to(sweep, { opacity: 0, duration: 0.2 });
+        }
+
+        // 2. Count up threshold readout in tabular mono (0.00 -> 0.75)
+        const thresholdEl = containerRef.current?.querySelector('[data-threshold-val]');
+        if (thresholdEl) {
+          const proxy = { val: 0 };
+          gsap.to(proxy, {
+            val: 0.75,
+            duration: 0.42,
+            ease: GSAP_EASE,
+            onUpdate: () => {
+              thresholdEl.textContent = `Threshold ≥ ${proxy.val.toFixed(2)}`;
+            },
+          });
+        }
+
+        // 3. Consensus tab: SplitText masked line reveal + sequential citation stamps
+        const bodyEl = containerRef.current?.querySelector<HTMLElement>('[data-synthesis-body]');
+        if (bodyEl) {
+          document.fonts.ready.then(() => {
+            if (cancelled || !bodyEl.isConnected) return;
+
+            split = SplitText.create(bodyEl, {
+              type: 'lines',
+              mask: 'lines',
+              linesClass: 'pb-0.5 -mb-0.5',
+              ignore: '[data-cite-chip]',
+              onSplit(self) {
+                return gsap.from(self.lines, {
+                  yPercent: 100,
+                  opacity: 0,
+                  duration: 0.42,
+                  stagger: 0.045,
+                  ease: GSAP_EASE,
+                  clearProps: 'transform,opacity',
+                });
+              },
+            });
+          });
+
+          const chips = containerRef.current?.querySelectorAll('[data-cite-chip]');
+          if (chips && chips.length > 0) {
+            gsap.fromTo(
+              chips,
+              { opacity: 0, y: 3 },
+              {
+                opacity: 1,
+                y: 0,
+                duration: 0.22,
+                stagger: 0.07,
+                delay: 0.18,
+                ease: GSAP_EASE,
+                clearProps: 'transform,opacity',
+              }
+            );
+          }
+        }
+
+        // 4. Contention or citations tab: clean staggered entrance
+        const subItems = containerRef.current?.querySelectorAll('[data-sub-item]');
+        if (subItems && subItems.length > 0) {
+          gsap.fromTo(
+            subItems,
+            { opacity: 0, y: 6 },
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.28,
+              stagger: 0.06,
+              ease: GSAP_EASE,
+              clearProps: 'transform,opacity',
+            }
+          );
+        }
+
+        return () => {
+          cancelled = true;
+          split?.revert();
+        };
+      });
+    },
+    { scope: containerRef, dependencies: [runCount] }
+  );
+
+  const handleTabChange = (tab: PreviewTab) => {
+    if (tab === activeTab) return;
+    const indicator = containerRef.current?.querySelector(
+      '[data-flip-id="hero-tab-indicator"]'
+    );
+    if (indicator) {
+      flipStateRef.current = Flip.getState(indicator);
+    }
+    setActiveTab(tab);
+  };
+
+  const handleSelectQuery = (nextKey: QueryKey) => {
+    if (nextKey === queryKey) return;
+    setQueryKey(nextKey);
+    setRunCount((c) => c + 1);
+  };
+
+  const handleRerun = () => {
+    setRunCount((c) => c + 1);
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto mt-12 text-left shadow-xl rounded-lg border border-border/60 bg-card overflow-hidden font-sans">
-      {/* Search Header Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between px-4 sm:px-6 py-3.5 bg-muted/40 border-b border-border/50 gap-3">
-        <div className="flex items-center gap-2.5 text-xs text-muted-foreground font-mono">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 animate-pulse" />
-          <span className="tracking-wider uppercase font-semibold text-foreground/80">
-            Istifsar Agoncillo Engine
-          </span>
-          <span className="hidden md:inline text-border">|</span>
-          <span className="hidden md:inline text-muted-foreground/80">
-            Querying 1,420+ Historian Works
-          </span>
+    <div
+      ref={containerRef}
+      className="w-full text-left rounded-xl border border-border/80 bg-card/80 shadow-[0_8px_24px_rgba(43,37,33,0.06)] overflow-hidden font-sans"
+    >
+      {/* Top Ledger Bar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-5 sm:px-6 py-3.5 bg-background/70 border-b border-border/70">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="text-xs font-mono text-muted-foreground">
+            Agoncillo Engine · Verified Historian Archive
+          </div>
+
+          <div
+            role="group"
+            aria-label="Sample inquiries"
+            className="flex items-center gap-1 rounded-md border border-border/70 bg-card/60 p-0.5"
+          >
+            {QUERY_KEYS.map((key) => {
+              const selected = key === queryKey;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => handleSelectQuery(key)}
+                  className={`px-2 py-0.5 rounded text-[11px] font-mono tabular-nums transition-colors duration-150 cursor-pointer ${
+                    selected
+                      ? 'bg-background text-foreground shadow-2xs border border-border/70'
+                      : 'text-muted-foreground hover:text-foreground border border-transparent'
+                  }`}
+                >
+                  {QUERIES[key].label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 bg-background/80 border border-border/60 rounded-md px-3 py-1.5 flex-1 max-w-md shadow-inner">
-          <HugeiconsIcon icon={Search01Icon} size={15} className="text-primary/70 shrink-0" />
-          <span className="text-xs text-foreground/90 font-serif italic truncate">
-            &ldquo;Did Jose Rizal sign a retraction document before execution?&rdquo;
+        <div className="flex items-center gap-2 bg-background border border-border/80 rounded-lg px-3 py-1.5 flex-1 md:max-w-md min-w-0">
+          <HugeiconsIcon icon={Search01Icon} size={15} className="text-muted-foreground shrink-0" />
+          <span className="text-xs text-foreground font-serif italic truncate">
+            &ldquo;{currentQuery.question}&rdquo;
           </span>
           <button
-            onClick={handleSimulateQuery}
-            disabled={isQuerying}
-            className="ml-auto text-[10px] uppercase tracking-wider font-semibold bg-primary/10 hover:bg-primary/20 text-primary px-2 py-0.5 rounded transition-colors cursor-pointer"
+            type="button"
+            onClick={handleRerun}
+            className="ml-auto shrink-0 text-xs font-sans font-medium text-foreground bg-card border border-border hover:border-foreground/40 px-2.5 py-1 rounded-md transition-colors duration-150 cursor-pointer active:scale-[0.98]"
           >
-            {isQuerying ? 'Analyzing...' : 'Re-run'}
+            Re-run
           </button>
         </div>
       </div>
 
-      {/* Interactive Feature Tabs */}
-      <div className="flex border-b border-border/50 bg-background/40 px-2 sm:px-6 overflow-x-auto no-scrollbar">
-        {[
-          {
-            id: 'consensus' as const,
-            label: 'Historian Synthesis',
-            icon: BookOpen02Icon,
-            badge: 'Agoncillo Grounded',
-          },
-          {
-            id: 'contention' as const,
-            label: 'Nodes of Contention',
-            icon: BalanceScaleIcon,
-            badge: '2 Major Positions',
-          },
-          {
-            id: 'citations' as const,
-            label: 'Source Citations',
-            icon: DatabaseIcon,
-            badge: '4 Scholarly Documents',
-          },
-        ].map((tab) => {
+      {/* Tabs with GSAP Flip Underline */}
+      <div
+        role="tablist"
+        aria-label="Archival inquiry views"
+        className="flex items-center border-b border-border/70 bg-background/40 px-3 sm:px-6 overflow-x-auto"
+      >
+        {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 py-3 px-3 sm:px-5 border-b-2 text-xs sm:text-sm font-medium transition-all whitespace-nowrap cursor-pointer ${isActive
-                  ? 'border-primary text-primary bg-primary/5'
-                  : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card/40'
-                }`}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              data-tab-id={tab.id}
+              onClick={() => handleTabChange(tab.id)}
+              className={`relative flex items-center gap-2 py-3.5 px-3 sm:px-4 text-sm font-sans whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                isActive
+                  ? 'text-foreground font-medium'
+                  : 'text-muted-foreground font-normal hover:text-foreground'
+              }`}
             >
-              <HugeiconsIcon icon={tab.icon} size={16} />
+              <HugeiconsIcon
+                icon={tab.icon}
+                size={16}
+                className={isActive ? 'text-primary' : 'text-muted-foreground'}
+              />
               <span>{tab.label}</span>
-              <span
-                className={`text-[9px] px-1.5 py-0.5 rounded-full uppercase tracking-wider font-mono font-semibold ${isActive
-                    ? 'bg-primary/20 text-primary'
-                    : 'bg-muted text-muted-foreground'
-                  }`}
-              >
-                {tab.badge}
-              </span>
+              {isActive && (
+                <span
+                  data-flip-id="hero-tab-indicator"
+                  aria-hidden="true"
+                  className="absolute inset-x-3 sm:inset-x-4 bottom-0 h-[1.5px] bg-primary"
+                />
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* Main Content Area */}
-      <div className="p-5 sm:p-7 min-h-[220px] bg-background/30 relative">
-        <AnimatePresence mode="wait">
-          {isQuerying ? (
-            <motion.div
-              key="loading"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex flex-col items-center justify-center py-12 space-y-3"
-            >
-              <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-              <p className="text-xs text-muted-foreground font-mono">
-                Scanning historian literature &amp; primary manuscripts...
-              </p>
-            </motion.div>
-          ) : activeTab === 'consensus' ? (
-            <motion.div
-              key="consensus"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25 }}
-              className="space-y-4"
-            >
-              <div className="flex items-center justify-between border-b border-border/40 pb-3">
-                <div className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400 font-medium">
-                  <HugeiconsIcon icon={Shield01Icon} size={16} />
-                  <span>Synthesized from 4 Historian Publications (Guerrero, Schumacher, Coates, Zaide)</span>
-                </div>
-                <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
-                  Grounded Retrieval
-                </span>
-              </div>
+      {/* Content Panel */}
+      <div ref={panelRef} className="relative p-5 sm:p-7 min-h-[228px] bg-background/30">
+        <div
+          data-sweep-bar
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-primary origin-left opacity-0"
+        />
 
-              <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed font-serif">
-                Historians remain divided into two major scholarly traditions regarding Jose Rizal’s alleged retraction document discovered in 1935 by Fr. Manuel Garcia. Scholars such as
-                <span className="inline-flex items-center gap-1 font-semibold text-primary px-1.5 py-0.5 rounded bg-primary/10 mx-1">
-                  Fr. John N. Schumacher, S.J. [Ref: 1999]
-                </span>
-                and
-                <span className="inline-flex items-center gap-1 font-semibold text-primary px-1.5 py-0.5 rounded bg-primary/10 mx-1">
-                  Leon Ma. Guerrero [Ref: 1963]
-                </span>
-                conclude that the physical manuscript is authentic based on forensic handwriting analysis, while arguing it reflected a return to personal faith rather than political surrender. Conversely, historians like
-                <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded bg-amber-500/10 mx-1">
-                  Dr. Nicolas Zafra
-                </span>
-                and critical analysts highlight textual discrepancies between the 1896 newspaper transcripts and the 1935 rediscovered manuscript.
-              </p>
-
-              <div className="p-3 rounded-md bg-card/80 border border-border/50 text-xs flex items-start gap-2.5">
-                <HugeiconsIcon icon={HelpCircleIcon} size={16} className="text-primary mt-0.5 shrink-0" />
-                <div className="text-muted-foreground leading-normal">
-                  <strong className="text-foreground">Agoncillo Engine Guarantee:</strong> This output minimizes ungrounded speculation. All statements are mapped directly to verified published works by Philippine historians.
-                </div>
+        {activeTab === 'consensus' ? (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/50">
+              <div className="flex items-center gap-2 text-xs font-sans text-muted-foreground">
+                <HugeiconsIcon icon={Shield01Icon} size={15} className="text-primary shrink-0" />
+                <span>{currentQuery.sourceSummary}</span>
               </div>
-            </motion.div>
-          ) : activeTab === 'contention' ? (
-            <motion.div
-              key="contention"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25 }}
-              className="space-y-4"
+              <span
+                data-threshold-val
+                className="text-xs font-mono tabular-nums text-muted-foreground"
+              >
+                Threshold ≥ 0.75
+              </span>
+            </div>
+
+            <p
+              key={`${queryKey}-${runCount}`}
+              data-synthesis-body
+              className="font-serif text-sm sm:text-[15px] text-foreground leading-[1.75] max-w-4xl"
             >
-              <div className="text-xs text-muted-foreground mb-1">
-                Competing Perspectives documented across historian literature:
-              </div>
+              <SynthesisBody queryKey={queryKey} />
+            </p>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Node A */}
-                <div className="p-4 rounded-md bg-card border border-primary/30 shadow-sm relative overflow-hidden">
-                  <div className="absolute top-0 right-0 bg-primary/10 text-primary text-[10px] font-mono px-2 py-0.5 font-bold uppercase tracking-wider rounded-bl">
-                    Authenticity Position
+            <div className="pt-4 border-t border-border/50 text-xs font-sans text-muted-foreground leading-relaxed">
+              <span className="font-medium text-foreground">Agoncillo grounding:</span>{' '}
+              {currentQuery.footnote}
+            </div>
+          </div>
+        ) : activeTab === 'contention' ? (
+          <div className="space-y-4">
+            <p className="text-xs font-sans text-muted-foreground">
+              Competing positions documented across published historian literature
+            </p>
+
+            <div
+              key={`${queryKey}-${runCount}`}
+              className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border/60 border border-border/60 rounded-lg bg-card/60"
+            >
+              {currentQuery.contention.map((side) => (
+                <div key={side.title} data-sub-item className="p-5 flex flex-col gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-1.5 h-1.5 rounded-full ${side.dotClass} shrink-0`} />
+                    <h4 className="font-heading text-base font-medium text-foreground">
+                      {side.title}
+                    </h4>
                   </div>
-                  <h4 className="font-heading text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-primary" />
-                    Forensic &amp; Ecclesiastical Evidence
-                  </h4>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Argues the 1935 text matches Rizal’s handwriting. Supported by eyewitness testimony of Jesuit priests present at Fort Santiago (Fr. Balaguer, Fr. Viza).
+                  <p className="text-sm font-sans text-muted-foreground leading-relaxed flex-1">
+                    {side.body}
                   </p>
-                  <div className="mt-3 text-[11px] text-primary/80 font-mono">
-                    Key Authors: Schumacher, Guerrero, Cavanna
+                  <div className="pt-3 border-t border-border/50 text-xs font-mono text-muted-foreground">
+                    {side.authors}
                   </div>
                 </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-xs font-sans text-muted-foreground">
+              Sample documented works referenced in this inquiry
+            </p>
 
-                {/* Node B */}
-                <div className="p-4 rounded-md bg-card border border-amber-500/30 shadow-sm relative overflow-hidden">
-                  <div className="absolute top-0 right-0 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] font-mono px-2 py-0.5 font-bold uppercase tracking-wider rounded-bl">
-                    Contested / Skeptical Position
-                  </div>
-                  <h4 className="font-heading text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-amber-500" />
-                    Textual Anomalies &amp; Context
-                  </h4>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Highlights variations in spelling (&ldquo;mi calidad&rdquo; vs &ldquo;mi cualidad&rdquo;) between published copies and points out the delay of 39 years before discovery.
-                  </p>
-                  <div className="mt-3 text-[11px] text-amber-700 dark:text-amber-400 font-mono">
-                    Key Authors: Palma, Pascual, Hessel
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="citations"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25 }}
-              className="space-y-3"
+            <div
+              key={`${queryKey}-${runCount}`}
+              className="divide-y divide-border/60 border-y border-border/60"
             >
-              <div className="text-xs text-muted-foreground mb-2">
-                4 Documented Works in Istifsar Archive Vault:
-              </div>
-
-              <div className="space-y-2.5">
-                {[
-                  {
-                    author: 'Schumacher, John N., S.J.',
-                    title: 'The Making of a Nation: Essays on Nineteenth-Century Philippine Nationalism',
-                    year: '1991',
-                    publisher: 'Ateneo de Manila University Press',
-                    pages: 'pp. 91-105',
-                  },
-                  {
-                    author: 'Guerrero, Leon Ma.',
-                    title: 'The First Filipino: A Biography of José Rizal',
-                    year: '1963',
-                    publisher: 'National Heroes Commission',
-                    pages: 'pp. 420-445',
-                  },
-                  {
-                    author: 'Pascual, Ricardo R.',
-                    title: 'Rizal Beyond the Grave: A Critical Study of Jose Rizal’s Retraction',
-                    year: '1950',
-                    publisher: 'Luzon Publishing House',
-                    pages: 'pp. 12-68',
-                  },
-                ].map((cite, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 rounded bg-card/70 border border-border/50 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-2"
-                  >
-                    <div className="space-y-0.5">
-                      <div className="font-semibold text-foreground">
-                        {cite.author} ({cite.year})
-                      </div>
-                      <div className="text-muted-foreground italic font-serif">
-                        {cite.title} — <span className="not-italic text-foreground/80">{cite.publisher}</span>
-                      </div>
+              {currentQuery.citations.map((cite) => (
+                <div
+                  key={cite.author}
+                  data-sub-item
+                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="font-sans font-medium text-foreground">
+                      {cite.author}{' '}
+                      <span className="font-mono font-normal text-xs text-muted-foreground tabular-nums">
+                        ({cite.year})
+                      </span>
                     </div>
-                    <span className="text-[11px] font-mono text-primary bg-primary/10 px-2 py-1 rounded shrink-0 self-start sm:self-center">
-                      {cite.pages}
-                    </span>
+                    <div className="font-serif text-xs sm:text-sm text-muted-foreground">
+                      <em>{cite.title}</em> — {cite.publisher}
+                    </div>
                   </div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                  <span className="font-mono text-xs text-primary tabular-nums shrink-0 sm:text-right">
+                    {cite.pages}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Footer Banner */}
-      <div className="px-5 py-3 bg-muted/30 border-t border-border/40 flex flex-wrap items-center justify-between text-[11px] text-muted-foreground gap-2">
-        <span>Want to dive deeper into documented Philippine historiography?</span>
-        <a
+      {/* Quiet Footer Strip */}
+      <div className="px-5 sm:px-6 py-3 bg-background/60 border-t border-border/60 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>{currentQuery.previewNote}</span>
+        <Link
           href="/explore"
-          className="inline-flex items-center gap-1 text-primary hover:underline font-semibold"
+          className="inline-flex items-center gap-1.5 font-sans font-medium text-foreground hover:text-primary transition-colors duration-150"
         >
-          Explore All Debates &amp; Documents
+          <span>Open full archive</span>
           <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
-        </a>
+        </Link>
       </div>
     </div>
   );

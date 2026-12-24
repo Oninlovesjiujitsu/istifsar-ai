@@ -1,86 +1,153 @@
 'use client';
 
-import { motion } from 'motion/react';
+import { useRef } from 'react';
+import {
+  gsap,
+  useGSAP,
+  GSAP_EASE,
+  MOTION_QUERY,
+  createScrollMaskedHeading,
+} from '@/src/lib/gsap';
 import AccordionItem from './AccordionItem';
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0 },
-};
+const capabilities = [
+  {
+    title: 'An engine for academic consensus',
+    text: 'Navigates a vetted database of scholarly writings to present the prevailing historical consensus alongside known debates.',
+  },
+  {
+    title: 'A citation-driven assistant',
+    text: 'Every synthesis is anchored to retrieved texts with traceable citations so you can inspect the original academic context.',
+  },
+  {
+    title: 'A contextual navigator',
+    text: 'Surfaces historiographical debates, key figures, and temporal contexts that would otherwise require manual archival review.',
+  },
+  {
+    title: 'A human-governed platform',
+    text: 'Stewarded by verified historians who review outputs, flag anomalies, and enforce academic standards.',
+  },
+];
 
-const staggerContainer = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.15 } },
-};
-
-const viewport = { once: true, amount: 0.3 as const };
+const limitations = [
+  {
+    title: 'Not a generator of new primary research',
+    text: 'Does not conduct original fieldwork, interpret uncataloged manuscripts on its own, or formulate new historical theories.',
+  },
+  {
+    title: 'Not an arbiter of absolute truth',
+    text: 'Does not deliver an unquestionable final word; it reflects the published scholarly landscape and acknowledges open disputes.',
+  },
+  {
+    title: 'Not an autonomous oracle',
+    text: 'A retrieval instrument rather than an independent thinker. Errors or anachronisms are subject to correction by verified historians.',
+  },
+  {
+    title: 'Not a creative storyteller',
+    text: 'Constrained against speculative extrapolation. When scholarly data is insufficient, it states that evidence is unavailable.',
+  },
+];
 
 export default function BoundariesSection() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      mm.add(MOTION_QUERY, () => {
+        const revertHeading = createScrollMaskedHeading(
+          headingRef.current,
+          sectionRef.current
+        );
+
+        gsap.from('[data-reveal]', {
+          y: 10,
+          opacity: 0,
+          duration: 0.45,
+          stagger: 0.06,
+          ease: GSAP_EASE,
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 78%',
+            once: true,
+          },
+        });
+
+        return () => {
+          revertHeading();
+        };
+      });
+    },
+    { scope: sectionRef }
+  );
+
   return (
-    <section id="boundaries" className="bg-background pt-16 sm:pt-24 pb-20 sm:pb-32 px-4 sm:px-6 md:px-12 border-y border-border scroll-mt-20">
-      <div className="max-w-[1440px] mx-auto">
-        <motion.div
-          variants={fadeUp}
-          initial="hidden"
-          whileInView="visible"
-          viewport={viewport}
-          transition={{ duration: 1.0, ease: 'easeOut' }}
-          className="text-center mb-10 sm:mb-14"
-        >
-          <h2 className="font-heading text-2xl sm:text-4xl md:text-5xl text-foreground mb-3 sm:mb-6">
-            Capabilities &amp; Limits
-          </h2>
-          <p className="max-w-2xl mx-auto text-muted-foreground text-xs sm:text-base leading-relaxed px-2">
-            In the realm of historical research, understanding the limitations of a tool is just as important as knowing its strengths. Istifsar AI is designed to assist, not replace, the rigorous work of historical analysis.
+    <section
+      id="boundaries"
+      ref={sectionRef}
+      className="bg-background py-20 sm:py-28 px-6 border-y border-border/60 scroll-mt-16"
+    >
+      <div className="max-w-6xl mx-auto">
+        <div className="max-w-2xl mb-12 sm:mb-14">
+          <p data-reveal className="text-xs font-mono text-muted-foreground mb-3 tabular-nums">
+            § 06 · Ethical limits
           </p>
-        </motion.div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 lg:gap-16">
-          <motion.div
-            variants={staggerContainer}
-            initial="hidden"
-            whileInView="visible"
-            viewport={viewport}
-            className="space-y-8"
+          <h2
+            ref={headingRef}
+            className="font-heading font-normal text-3xl sm:text-4xl text-foreground tracking-[-0.015em] leading-[1.18] mb-4"
           >
-            <div className="border-b border-border pb-4 mb-8">
-              <h3 className="font-serif italic text-primary text-2xl tracking-wide">What Istifsar AI Is</h3>
-              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mt-2">Our Capabilities</p>
+            Capabilities and limits
+          </h2>
+          <p data-reveal className="text-sm sm:text-base font-sans text-muted-foreground leading-relaxed">
+            Knowing the limits of a research tool matters as much as knowing its strengths. Istifsar assists, rather than replaces, historical scholarship.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16">
+          <div data-reveal>
+            <div className="border-b border-border pb-3 mb-2">
+              <h3 className="font-heading font-medium text-xl text-foreground">
+                What Istifsar AI is
+              </h3>
+              <p className="text-xs font-mono text-muted-foreground mt-1">
+                Our capabilities
+              </p>
             </div>
-            <div className="space-y-4">
-              {[
-                { title: 'An Engine for Academic Consensus', text: 'Navigates a strictly vetted database of scholarly writings to present the prevailing historical consensus.' },
-                { title: 'A Citation-Driven Assistant', text: 'Every synthesis generated is anchored to retrieved texts with clear, traceable citations so you can verify the original academic context.' },
-                { title: 'A Contextual Navigator', text: 'Surfaces relevant historiographical debates, key figures, and temporal contexts that would normally require hours of manual review.' },
-                { title: 'A Human-Governed Platform', text: 'Ruled by human Historians who review outputs, flag anomalies, and ensure strict adherence to academic standards.' }
-              ].map((item, i) => (
-                <AccordionItem key={i} title={item.title} text={item.text} defaultOpen={i === 0} />
+            <div>
+              {capabilities.map((item, i) => (
+                <AccordionItem
+                  key={item.title}
+                  title={item.title}
+                  text={item.text}
+                  defaultOpen={i === 0}
+                />
               ))}
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div
-            variants={staggerContainer}
-            initial="hidden"
-            whileInView="visible"
-            viewport={viewport}
-            className="space-y-8"
-          >
-            <div className="border-b border-border pb-4 mb-8">
-              <h3 className="font-serif italic text-primary text-2xl tracking-wide">What Istifsar AI Isn't</h3>
-              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mt-2">Our Limitations</p>
+          <div data-reveal>
+            <div className="border-b border-border pb-3 mb-2">
+              <h3 className="font-heading font-medium text-xl text-foreground">
+                What Istifsar AI is not
+              </h3>
+              <p className="text-xs font-mono text-muted-foreground mt-1">
+                Our limitations
+              </p>
             </div>
-            <div className="space-y-4">
-              {[
-                { title: 'Not a Generator of New Primary Research', text: 'Does not conduct original research. It cannot interpret raw archival documents or formulate entirely new historical theories.' },
-                { title: 'Not an Arbiter of Absolute Truth', text: 'The AI does not provide an unquestionable final word; it reflects the current scholarly landscape and acknowledges debates.' },
-                { title: 'Not an Autonomous Oracle', text: 'A retrieval tool, not an independent thinker. Hallucinations or anachronisms are subject to immediate correction by our Historian tier.' },
-                { title: 'Not a Creative Storyteller', text: 'Explicitly tuned to prevent creative extrapolation. If there is insufficient scholarly data, it will state that information is unavailable rather than invent a narrative.' }
-              ].map((item, i) => (
-                <AccordionItem key={i} title={item.title} text={item.text} defaultOpen={i === 0} />
+            <div>
+              {limitations.map((item, i) => (
+                <AccordionItem
+                  key={item.title}
+                  title={item.title}
+                  text={item.text}
+                  defaultOpen={i === 0}
+                />
               ))}
             </div>
-          </motion.div>
+          </div>
         </div>
       </div>
     </section>

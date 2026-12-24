@@ -1,11 +1,9 @@
 'use client';
 
-import { motion } from 'motion/react';
+import { useRef } from 'react';
 import Link from 'next/link';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
-  UserGroupIcon,
-  QuillWrite01Icon,
   Search01Icon,
   BookBookmark02Icon,
   BalanceScaleIcon,
@@ -14,194 +12,223 @@ import {
   Shield01Icon,
   ArrowRight01Icon,
 } from '@hugeicons/core-free-icons';
+import {
+  gsap,
+  useGSAP,
+  GSAP_EASE,
+  GSAP_DURATION,
+  MOTION_QUERY,
+  createScrollMaskedHeading,
+} from '@/src/lib/gsap';
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 25 },
-  visible: { opacity: 1, y: 0 },
-};
+const readerFeatures = [
+  {
+    icon: Search01Icon,
+    title: 'Query the Agoncillo engine',
+    desc: 'Receive synthesized answers anchored strictly in verified historian literature.',
+  },
+  {
+    icon: BalanceScaleIcon,
+    title: 'Compare contention graphs',
+    desc: 'Examine competing historical perspectives side by side with evidence weights.',
+  },
+  {
+    icon: HelpCircleIcon,
+    title: 'Submit research requests',
+    desc: 'Flag undocumented historical gaps or fund inquiries into unindexed sources.',
+  },
+  {
+    icon: BookBookmark02Icon,
+    title: 'Curate reading lists',
+    desc: 'Bookmark published writings and organize archival research topics.',
+  },
+];
+
+const historianFeatures = [
+  {
+    icon: Upload01Icon,
+    title: 'Upload historical works',
+    desc: 'Index verified writings and transcriptions into the Agoncillo citation archive.',
+  },
+  {
+    icon: HelpCircleIcon,
+    title: 'Fulfill research bounties',
+    desc: 'Respond to community gap requests raised by readers and researchers.',
+  },
+  {
+    icon: Shield01Icon,
+    title: 'Verified scholar accreditation',
+    desc: 'Earn verified historian status through administrative credential review.',
+  },
+  {
+    icon: BalanceScaleIcon,
+    title: 'Annotate nodes of contention',
+    desc: 'Steward documented evidence weights and historiographical controversy nodes.',
+  },
+];
 
 export default function PersonaSection() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      mm.add(MOTION_QUERY, () => {
+        const revertHeading = createScrollMaskedHeading(
+          headingRef.current,
+          sectionRef.current
+        );
+
+        gsap.from('[data-persona-rule]', {
+          scaleX: 0,
+          transformOrigin: 'left center',
+          duration: GSAP_DURATION.reveal,
+          stagger: 0.08,
+          ease: GSAP_EASE,
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 80%',
+            once: true,
+          },
+        });
+
+        gsap.from('[data-reveal]', {
+          y: 10,
+          opacity: 0,
+          duration: 0.45,
+          stagger: 0.06,
+          ease: GSAP_EASE,
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 78%',
+            once: true,
+          },
+        });
+
+        return () => {
+          revertHeading();
+        };
+      });
+    },
+    { scope: sectionRef }
+  );
+
   return (
-    <section id="personas" className="py-16 sm:py-24 px-4 sm:px-6 md:px-12 bg-surface-vault border-y border-border/50 scroll-mt-20">
+    <section
+      id="personas"
+      ref={sectionRef}
+      className="py-20 sm:py-28 px-6 bg-card/45 border-y border-border/60 scroll-mt-16"
+    >
       <div className="max-w-6xl mx-auto">
-        <motion.div
-          variants={fadeUp}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-10 sm:mb-16"
-        >
-          <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-primary bg-primary/10 px-3 py-1 rounded-full mb-3 sm:mb-4">
-            Dual Ecosystem
-          </div>
-          <h2 className="font-heading text-2xl sm:text-4xl md:text-5xl text-foreground mb-3 sm:mb-4">
-            Designed for Scholars and Curious Minds
-          </h2>
-          <p className="max-w-2xl mx-auto text-muted-foreground text-xs sm:text-base leading-relaxed px-2">
-            Whether you are seeking truth behind historical myths or curating rare archival documents, Istifsar AI connects you to verified historian literature.
+        <div className="max-w-2xl mb-12 sm:mb-14">
+          <p data-reveal className="text-xs font-mono text-muted-foreground mb-3 tabular-nums">
+            § 04 · Ecosystem
           </p>
-        </motion.div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 lg:gap-12">
-          {/* Persona Card 1: History Readers */}
-          <motion.div
-            variants={fadeUp}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.7 }}
-            className="bg-card rounded-xl border border-border/60 p-5 sm:p-8 flex flex-col justify-between shadow-sm hover:border-primary/40 transition-all relative overflow-hidden"
+          <h2
+            ref={headingRef}
+            className="font-heading font-normal text-3xl sm:text-4xl text-foreground tracking-[-0.015em] leading-[1.18] mb-4"
           >
-            <div className="absolute top-0 right-0 w-28 sm:w-32 h-28 sm:h-32 bg-primary/5 rounded-bl-full pointer-events-none" />
+            Built for scholars and curious readers
+          </h2>
+          <p data-reveal className="text-sm sm:text-base font-sans text-muted-foreground leading-relaxed">
+            Whether tracing the evidence behind a historical debate or cataloging primary records, both roles operate inside the same verified archive.
+          </p>
+        </div>
 
+        <div data-persona-rule className="h-px bg-border/70 w-full" />
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-border/70">
+          {/* History readers & researchers */}
+          <div data-reveal className="py-8 lg:py-10 lg:pr-12 flex flex-col justify-between gap-8">
             <div>
-              <div className="flex items-center gap-3 mb-5 sm:mb-6">
-                <div className="p-2.5 sm:p-3 rounded-lg bg-primary/10 text-primary shrink-0">
-                  <HugeiconsIcon icon={UserGroupIcon} size={22} />
-                </div>
-                <div>
-                  <h3 className="font-heading text-xl sm:text-2xl font-bold text-foreground">
-                    History Readers &amp; Enthusiasts
-                  </h3>
-                  <span className="text-[10px] sm:text-xs font-mono text-muted-foreground uppercase tracking-wider">
-                    Explore &amp; Discover
-                  </span>
-                </div>
+              <div className="mb-6">
+                <p className="text-xs font-mono text-muted-foreground mb-1.5">
+                  Explore &amp; discover
+                </p>
+                <h3 className="font-heading font-medium text-2xl text-foreground mb-2">
+                  History readers &amp; researchers
+                </h3>
+                <p className="text-sm font-sans text-muted-foreground leading-relaxed">
+                  Study Philippine history through cited historian writings rather than unverified summaries.
+                </p>
               </div>
 
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-6">
-                Uncover facts grounded in historian publications. Say goodbye to hallucinated internet rumors and explore verified historiographical debates.
-              </p>
-
-              <div className="space-y-3 sm:space-y-4 mb-6 sm:mb-8">
-                {[
-                  {
-                    icon: Search01Icon,
-                    title: 'Query Agoncillo AI Engine',
-                    desc: 'Get synthesized answers anchored strictly in verified historian literature.',
-                  },
-                  {
-                    icon: BalanceScaleIcon,
-                    title: 'Interactive Contention Graphs',
-                    desc: 'Compare competing historical perspectives side-by-side with evidence weights.',
-                  },
-                  {
-                    icon: HelpCircleIcon,
-                    title: 'Submit Research Requests',
-                    desc: 'Flag missing historical topics or offer bounties for unindexed sources.',
-                  },
-                  {
-                    icon: BookBookmark02Icon,
-                    title: 'Curate Personal Reading Lists',
-                    desc: 'Bookmark historical writings and organize academic research topics.',
-                  },
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-md bg-background/50 border border-border/30">
-                    <div className="p-1 sm:p-1.5 rounded bg-primary/10 text-primary shrink-0 mt-0.5">
-                      <HugeiconsIcon icon={item.icon} size={15} />
-                    </div>
+              <ul className="divide-y divide-border/50 border-t border-border/50">
+                {readerFeatures.map((item) => (
+                  <li key={item.title} className="py-3.5 flex items-start gap-3">
+                    <span className="w-5 shrink-0 pt-0.5 flex justify-center">
+                      <HugeiconsIcon icon={item.icon} size={18} className="text-muted-foreground" />
+                    </span>
                     <div>
-                      <h4 className="text-xs font-semibold text-foreground font-heading">
+                      <h4 className="text-sm font-sans font-medium text-foreground mb-0.5">
                         {item.title}
                       </h4>
-                      <p className="text-[11px] text-muted-foreground leading-normal">
+                      <p className="text-xs sm:text-sm font-sans text-muted-foreground leading-relaxed">
                         {item.desc}
                       </p>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
 
             <Link
               href="/explore"
-              className="inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground py-3 sm:py-3.5 px-5 sm:px-6 rounded-md font-semibold text-xs uppercase tracking-widest hover:bg-foreground hover:text-background transition-all shadow-sm group w-full text-center"
+              className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-primary text-primary-foreground text-sm font-sans font-medium hover:bg-foreground transition-colors duration-150 w-full sm:w-fit"
             >
-              Start Exploring Archives
-              <HugeiconsIcon icon={ArrowRight01Icon} size={16} className="group-hover:translate-x-1 transition-transform" />
+              <span>Start exploring archives</span>
+              <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
             </Link>
-          </motion.div>
+          </div>
 
-          {/* Persona Card 2: Verified Historians */}
-          <motion.div
-            variants={fadeUp}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.7, delay: 0.15 }}
-            className="bg-card rounded-xl border border-border/60 p-5 sm:p-8 flex flex-col justify-between shadow-sm hover:border-primary/40 transition-all relative overflow-hidden"
-          >
-            <div className="absolute top-0 right-0 w-28 sm:w-32 h-28 sm:h-32 bg-amber-500/5 rounded-bl-full pointer-events-none" />
-
+          {/* Verified historians & scholars */}
+          <div data-reveal className="py-8 lg:py-10 lg:pl-12 flex flex-col justify-between gap-8">
             <div>
-              <div className="flex items-center gap-3 mb-5 sm:mb-6">
-                <div className="p-2.5 sm:p-3 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 shrink-0">
-                  <HugeiconsIcon icon={QuillWrite01Icon} size={22} />
-                </div>
-                <div>
-                  <h3 className="font-heading text-xl sm:text-2xl font-bold text-foreground">
-                    Verified Historians &amp; Scholars
-                  </h3>
-                  <span className="text-[10px] sm:text-xs font-mono text-muted-foreground uppercase tracking-wider">
-                    Catalog &amp; Contribute
-                  </span>
-                </div>
+              <div className="mb-6">
+                <p className="text-xs font-mono text-muted-foreground mb-1.5">
+                  Catalog &amp; contribute
+                </p>
+                <h3 className="font-heading font-medium text-2xl text-foreground mb-2">
+                  Verified historians &amp; scholars
+                </h3>
+                <p className="text-sm font-sans text-muted-foreground leading-relaxed">
+                  Preserve primary documentation, expand the indexed vault, and resolve open research requests.
+                </p>
               </div>
 
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-6">
-                Preserve historical truth. Upload primary document transcriptions, expand the digital vault, and solve reader research requests.
-              </p>
-
-              <div className="space-y-3 sm:space-y-4 mb-6 sm:mb-8">
-                {[
-                  {
-                    icon: Upload01Icon,
-                    title: 'Upload Historical Works & Documents',
-                    desc: 'Index verified writings into the Agoncillo citation database.',
-                  },
-                  {
-                    icon: HelpCircleIcon,
-                    title: 'Fulfill Research Bounties',
-                    desc: 'Address crowd-sourced historical gap requests from researchers and readers.',
-                  },
-                  {
-                    icon: Shield01Icon,
-                    title: 'Verified Scholar Accreditation',
-                    desc: 'Gain verified historian status via admin verification and contribution badges.',
-                  },
-                  {
-                    icon: BalanceScaleIcon,
-                    title: 'Annotate Nodes of Contention',
-                    desc: 'Manage documented evidence weights and historical controversy nodes.',
-                  },
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-md bg-background/50 border border-border/30">
-                    <div className="p-1 sm:p-1.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5">
-                      <HugeiconsIcon icon={item.icon} size={15} />
-                    </div>
+              <ul className="divide-y divide-border/50 border-t border-border/50">
+                {historianFeatures.map((item) => (
+                  <li key={item.title} className="py-3.5 flex items-start gap-3">
+                    <span className="w-5 shrink-0 pt-0.5 flex justify-center">
+                      <HugeiconsIcon icon={item.icon} size={18} className="text-muted-foreground" />
+                    </span>
                     <div>
-                      <h4 className="text-xs font-semibold text-foreground font-heading">
+                      <h4 className="text-sm font-sans font-medium text-foreground mb-0.5">
                         {item.title}
                       </h4>
-                      <p className="text-[11px] text-muted-foreground leading-normal">
+                      <p className="text-xs sm:text-sm font-sans text-muted-foreground leading-relaxed">
                         {item.desc}
                       </p>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
 
             <Link
               href="/signup"
-              className="inline-flex items-center justify-center gap-2 bg-transparent border border-primary text-primary py-3 sm:py-3.5 px-5 sm:px-6 rounded-md font-semibold text-xs uppercase tracking-widest hover:bg-primary/10 transition-all group w-full text-center"
+              className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-card border border-border text-foreground text-sm font-sans font-medium hover:border-foreground/40 transition-colors duration-150 w-full sm:w-fit"
             >
-              Apply as Verified Historian
-              <HugeiconsIcon icon={ArrowRight01Icon} size={16} className="group-hover:translate-x-1 transition-transform" />
+              <span>Apply as verified historian</span>
+              <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
             </Link>
-          </motion.div>
+          </div>
         </div>
+
+        <div data-persona-rule className="h-px bg-border/70 w-full" />
       </div>
     </section>
   );
