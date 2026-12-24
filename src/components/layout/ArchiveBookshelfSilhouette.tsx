@@ -51,7 +51,7 @@ export default function ArchiveBookshelfSilhouette() {
         height={438}
         loading="lazy"
         decoding="async"
-        className="w-full min-h-44 sm:min-h-0 sm:h-auto block object-cover object-bottom dark:invert dark:opacity-25"
+        className="w-full min-h-44 sm:min-h-0 sm:h-auto block object-cover object-bottom"
       />
     </div>
   );
