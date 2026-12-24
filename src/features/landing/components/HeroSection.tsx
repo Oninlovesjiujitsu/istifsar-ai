@@ -118,9 +118,9 @@ export default function HeroSection() {
       ref={sectionRef}
       className="relative pt-28 sm:pt-36 pb-16 sm:pb-24 px-6 bg-background"
     >
-      <div className="max-w-5xl mx-auto">
+      <div className="max-w-6xl mx-auto">
         {/* Monograph Header with left archival margin rule */}
-        <div className="relative pl-5 sm:pl-6 max-w-3xl">
+        <div className="relative pl-6 sm:pl-8 max-w-4xl">
           <svg
             viewBox="0 0 2 220"
             preserveAspectRatio="none"
@@ -175,7 +175,7 @@ export default function HeroSection() {
 
           <p
             data-hero-enter
-            className="mt-6 font-sans text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl"
+            className="mt-6 font-sans text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl"
           >
             Istifsar traverses published historian works, maps competing archival claims, and cites every answer to the page.
           </p>
@@ -203,7 +203,7 @@ export default function HeroSection() {
         </div>
 
         {/* Drawn folio hairline separating header and inquiry sheet */}
-        <div className="mt-10 sm:mt-14 mb-6 sm:mb-8">
+        <div className="mt-20 sm:mt40 mb-10 sm:mb-40">
           <svg
             viewBox="0 0 1000 2"
             preserveAspectRatio="none"

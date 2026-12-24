@@ -15,9 +15,9 @@ export default function LandingFooter({
   return (
     <footer className="w-full relative z-20 bg-background border-t border-border overflow-hidden">
       <div className="relative z-10 w-full max-w-6xl mx-auto px-6 pt-16 pb-4 sm:pb-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 mb-14">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-12 gap-x-8 gap-y-10 lg:gap-8 mb-14">
           {/* Brand Column */}
-          <div className="lg:col-span-5 flex flex-col items-start">
+          <div className="col-span-2 md:col-span-3 lg:col-span-5 flex flex-col items-start">
             <Link
               href="/"
               className="flex items-center gap-2 text-foreground hover:text-primary transition-colors duration-150 mb-4"
