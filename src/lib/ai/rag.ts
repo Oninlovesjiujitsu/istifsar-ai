@@ -4,7 +4,14 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { retrieveChunks } from './retriever';
 import { rerank } from './reranker';
 import { buildSystemPrompt, buildContextBlock } from './prompts';
-import { SIMILARITY_THRESHOLD, DOCUMENT_SCOPE_SIMILARITY_THRESHOLD, TOPIC_SCOPE_SIMILARITY_THRESHOLD, SCHOLAR_SCOPE_GATE_OFFSET, GRAPH_GATE_BYPASS_MAX_RANK } from '@/src/lib/config/constants';
+import {
+  SIMILARITY_THRESHOLD,
+  DOCUMENT_SCOPE_SIMILARITY_THRESHOLD,
+  TOPIC_SCOPE_SIMILARITY_THRESHOLD,
+  SCHOLAR_SCOPE_GATE_OFFSET,
+  GRAPH_GATE_BYPASS_MAX_RANK,
+  GRAPH_GATE_BYPASS_OFFSET,
+} from '@/src/lib/config/constants';
 import { MODELS } from '@/src/lib/config/models';
 import {
   buildCacheKey,
@@ -188,11 +195,14 @@ export async function runRag(params: RagParams): Promise<Response> {
     similarityGate -= SCHOLAR_SCOPE_GATE_OFFSET;
   }
 
-  // Signal-aware gate: passes if cosine threshold met OR if any chunk
-  // has a strong graph rank (close to seed entity in the knowledge graph)
-  const hasStrongGraphSignal = rankedChunks.some(
-    (c) => c.graphRank > 0 && c.graphRank <= GRAPH_GATE_BYPASS_MAX_RANK,
-  );
+  // Signal-aware gate: passes if cosine threshold met OR if a strong graph rank
+  // meets the scope-relative graph floor (similarityGate - GRAPH_GATE_BYPASS_OFFSET).
+  const hasStrongGraphSignal =
+    !!topChunk &&
+    topChunk.cosineScore >= similarityGate - GRAPH_GATE_BYPASS_OFFSET &&
+    rankedChunks.some(
+      (c) => c.graphRank > 0 && c.graphRank <= GRAPH_GATE_BYPASS_MAX_RANK,
+    );
   const cosineGatePassed = topChunk && topChunk.cosineScore >= similarityGate;
   const gatePassed = cosineGatePassed || hasStrongGraphSignal;
 

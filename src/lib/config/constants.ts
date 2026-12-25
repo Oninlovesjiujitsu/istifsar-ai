@@ -1,12 +1,19 @@
 
-export const SIMILARITY_THRESHOLD = 0.80;
+export const SIMILARITY_THRESHOLD = 0.68;
 
-export const DOCUMENT_SCOPE_SIMILARITY_THRESHOLD = 0.75;
+export const DOCUMENT_SCOPE_SIMILARITY_THRESHOLD = 0.62;
 
-export const TOPIC_SCOPE_SIMILARITY_THRESHOLD = 0.75;
+export const TOPIC_SCOPE_SIMILARITY_THRESHOLD = 0.64;
 
 /** Offset subtracted from the similarity threshold for scholar-scoped (Dive Deeper) queries. */
 export const SCHOLAR_SCOPE_GATE_OFFSET = 0.05;
+
+/** Minimum cosine score for non-graph chunks to survive rerank noise filtering. */
+export const RERANK_MIN_COSINE_SCORE = 0.60;
+
+/** Minimum RRF score (with rrf_k=60) to retain a sub-threshold chunk via combined vector+FTS match.
+ *  A single vector-only rank-1 hit yields 1/61 ≈ 0.01639, so 0.0165 requires a dual-signal match. */
+export const RERANK_MIN_RRF_SCORE = 0.0165;
 
 export const CHUNK_SIZE_TOKENS = 800;
 
@@ -36,8 +43,16 @@ export const GRAPH_MAX_HOPS = 2;
 export const GRAPH_CANDIDATE_COUNT = 30;
 
 /** Minimum graph rank score to bypass cosine gate. Graph-retrieved chunks
- *  with rank <= this value bypass the cosine similarity threshold. */
+ *  with rank <= this value lower the active similarity gate by GRAPH_GATE_BYPASS_OFFSET. */
 export const GRAPH_GATE_BYPASS_MAX_RANK = 10;
+
+/** Cosine discount granted when a strong graph signal is present (scope-relative:
+ *  0.65 global, 0.61 topic, 0.59 document). Prevents off-topic queries with
+ *  tangential entity matches from bypassing the Agoncillo fallback. */
+export const GRAPH_GATE_BYPASS_OFFSET = 0.03;
+
+/** Minimum cosine similarity for resolving query entities against kg_entities embeddings. */
+export const GRAPH_ENTITY_MIN_SIMILARITY = 0.78;
 // Cache (Upstash Redis)
 
 // Default TTL for cached RAG responses, in seconds (1 hour). 

@@ -12,6 +12,11 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { embedChunks } from '@/src/lib/ingestion/embedder';
+import {
+  prepareChunks,
+  matchMentionToChunk,
+  type ChunkCandidate,
+} from './chunkMatcher';
 import type {
   ExtractedEntity,
   ExtractionResult,
@@ -42,9 +47,26 @@ export async function linkToGraph(
   db: SupabaseClient,
   documentId: string,
   extraction: ExtractionResult,
+  chunks?: ChunkCandidate[],
 ): Promise<{ entitiesLinked: number; relationshipsCreated: number }> {
   const { entities, relationships } = extraction;
   if (entities.length === 0) return { entitiesLinked: 0, relationshipsCreated: 0 };
+
+  // Resolve document chunks for deterministic chunk_id linking on kg_entity_mentions
+  let chunkCandidates = chunks;
+  if (!chunkCandidates) {
+    const { data: fetchedChunks } = await db
+      .from('document_chunks')
+      .select('id, chunk_index, content')
+      .eq('document_id', documentId)
+      .order('chunk_index');
+    chunkCandidates = (fetchedChunks ?? []).map((c: { id: string; chunk_index: number; content: string }) => ({
+      id: c.id,
+      chunkIndex: c.chunk_index,
+      content: c.content,
+    }));
+  }
+  const preparedChunks = prepareChunks(chunkCandidates);
 
   // Step 1: Embed all entity names for similarity lookups
   const entityEmbeddings = await embedChunks(
@@ -62,11 +84,13 @@ export async function linkToGraph(
     const resolvedId = await resolveEntity(db, entity, embedding.vector);
     entityIdMap.set(entity.name, resolvedId);
 
-    // Create mention linking this entity to the document
+    const { chunkId } = matchMentionToChunk(preparedChunks, entity.excerpt, entity.name);
+
+    // Create mention linking this entity to the document and matched chunk
     await db.from('kg_entity_mentions').insert({
       entity_id: resolvedId,
       document_id: documentId,
-      chunk_id: null, // Extracted from full text; chunk linking is optional
+      chunk_id: chunkId,
       excerpt: entity.excerpt || null,
       confidence: entity.confidence,
     });

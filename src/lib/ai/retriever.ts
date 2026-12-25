@@ -55,6 +55,7 @@ export async function retrieveChunks(
       : retrieveGraphChunks(query, supabase, {
         maxHops: GRAPH_MAX_HOPS,
         matchCount: GRAPH_CANDIDATE_COUNT,
+        topicTagId: options.topicTagId,
       }),
   ]);
 

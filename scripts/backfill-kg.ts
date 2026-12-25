@@ -114,10 +114,10 @@ async function main() {
     console.log(`    Document ID: ${doc.id}`);
 
     try {
-      // Reconstruct text from chunks
+      // Reconstruct text from chunks (keep id + chunk_index for chunk-level KG linking)
       const { data: chunks, error: chunksErr } = await db
         .from('document_chunks')
-        .select('content')
+        .select('id, chunk_index, content')
         .eq('document_id', doc.id)
         .order('chunk_index');
 
@@ -143,9 +143,14 @@ async function main() {
 
       console.log(`    Found ${extraction.entities.length} entities and ${extraction.relationships.length} relationships.`);
 
-      // Link to graph tables (with deduplication)
+      // Link to graph tables (with deduplication and chunk-level mention linkage)
       console.log('    🔗 Linking entity nodes into Supabase graph tables...');
-      const result = await linkToGraph(db, doc.id, extraction);
+      const chunkCandidates = chunks.map((c) => ({
+        id: c.id,
+        chunkIndex: c.chunk_index,
+        content: c.content,
+      }));
+      const result = await linkToGraph(db, doc.id, extraction, chunkCandidates);
 
       console.log(
         `    ✅ Success! Linked ${result.entitiesLinked} entity nodes and created ${result.relationshipsCreated} relationships.`,

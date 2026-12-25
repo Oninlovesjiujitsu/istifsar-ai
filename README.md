@@ -1,6 +1,6 @@
 # 📜 Istifsar AI
 
-Istifsar comes from the Arabic root word (f-s-r) which relates to interpreting, explaining, and uncovering. A history exploration platform powered by RAG where every AI answer is grounded in verified scholarly sources. This idea stems from the profound statement and principle penned by the late historian, Teodoro Agoncillo, _"No Document, No History"._
+Istifsar comes from the Arabic root word (f-s-r) which relates to interpreting, explaining, and uncovering. A history exploration platform powered by Hybrid RAG and Knowledge Graph RAG where every AI answer is grounded in verified scholarly sources. This idea stems from the profound statement and principle penned by the late historian Teodoro Agoncillo, _"No Document, No History."_
 
 > **Istifsar** (Arabic: استفسار) — "inquiry."
 
@@ -9,12 +9,12 @@ Istifsar comes from the Arabic root word (f-s-r) which relates to interpreting, 
 - `Next.js 16` (App Router)
 - `TypeScript`
 - `Tailwind CSS` + `shadcn/ui`
-- `Vercel AI SDK`
-- `Google Gemini` (Flash 2.5, gemini-embedding-001)
-- `GraphRAG` (custom-built)
-- `Supabase` (PostgreSQL, pgvector, Recursive CTEs for graph traversal, Auth, Storage, Edge Functions)
+- `Vercel AI SDK` (v6 UI Message Stream)
+- `Google Gemini` (`gemini-2.5-flash`, `gemini-embedding-001` 3072-dim)
+- `GraphRAG` (custom-built hybrid vector + FTS + Knowledge Graph pipeline)
+- `Supabase` (PostgreSQL, `pgvector` `halfvec`, Recursive CTEs for graph traversal, Auth, Storage, Edge Functions)
 - `Unstructured.io`
-- `Upstash Redis`
+- `Upstash Redis` & `@upstash/ratelimit` (response/embedding caching and per-user rate limiting)
 - `React Flow`
 - `Recharts`
 - `TipTap`
@@ -23,58 +23,61 @@ Istifsar comes from the Arabic root word (f-s-r) which relates to interpreting, 
 ## 🦄 Features
 
 - **Ask History, Get Sources**: Query a vault of validated scholarly sources through a streaming AI chat. Every claim in the response maps to a cited, validated document—not the LLM's training data.
-
+- **Scoped Exploration & Dive Deeper**: Query across the full archive, scope to a specific topic tag or single document, or dive deeper into a single scholar's perspective.
 - **Split-Pane Viewer**: Click any inline citation chip and the original document scan opens side-by-side with its transcription (chunked text), scrolled to the exact passage. The signature interaction of the platform.
+- **Contention System**: When scholarly sources contradict each other, the AI doesn't pick a side. It surfaces a Contention Card showing both scholarly sources, their claims, and community signal votes—then stops.
+- **Knowledge Graph Exploration**: Visualizes extracted historians, events, dates, locations, claims, and contradictions across published works, and enriches retrieval with graph-connected passages.
+- **Archive Gaps**: When the AI can't answer a query, it classifies relevance and logs unanswered historical questions to a public board ranked by demand. This doubles as a mystery board for hobbyists and a research agenda for historians.
 
-- **Contention System**: When scholarly sources contradict each other, the AI doesn't pick a side. It surfaces a Contention Card showing both scholarly sources, their claims, and community signal votes—then stops. 
-
-- **Archive Gaps**: When the AI can't answer a query, it logs the question to a public board ranked by how often it's been asked. This doubles as a mystery board for hobbyists and a research agenda for historians.
-
-### 🎯 The Agoncillo Constraint:
+### 🎯 The Agoncillo Constraint
 
 The AI is strictly forbidden from answering based on its general training data. It acts as a **Librarian, not an Author**:
 
 - **No Wikipedia, no open web, no parametric LLM knowledge** in answers.
 - **Every claim** maps to a cited, validated document.
-- **Similarity gate at 0.65**: If the top retrieved chunk falls below this threshold, the system returns _"No document, no history"_ and logs the query to Archive Gaps.
+- **Empirically calibrated similarity gate** (`src/lib/config/constants.ts`): `0.68` global, `0.64` topic-scoped, and `0.62` document-scoped (with a `-0.05` offset for scholar Dive Deeper mode and a bounded `-0.03` discount when backed by a strong Knowledge Graph match). If retrieval falls below the gate, the server short-circuits deterministically with _"No document, no history"_ and logs valid historical queries to Archive Gaps.
 - **The platform owns its limitations**: it tells you what it doesn't know.
 
 ## 👩🏽‍🍳 The Process
 
-Istifsar was built to solve a specific problem: LLMs answer historical questions confidently but without sources, while the scholarly record sits locked in PDFs and archives. Agoncillo's dictum—"No Document, No History"—became the design constraint: every answer must trace back to a verified historian publication, or the system refuses to answer.
+Istifsar was built to solve a specific problem: LLMs answer historical questions confidently without sources, while the scholarly record sits locked in PDFs and archives. Agoncillo's dictum—"No Document, No History"—became the design constraint: every answer must trace back to a verified historian publication, or the system refuses to answer.
 
-**Stack choice:** Google Gemini for all LLM and embedding operations, Supabase as the unified data layer (PostgreSQL + pgvector + Recursive CTEs + Auth + Storage + Edge Functions).
+**Stack choice.** Google Gemini for LLM and embedding operations (`gemini-2.5-flash` and `gemini-embedding-001`), Supabase as the unified data layer (PostgreSQL + `pgvector` + Recursive CTEs + Auth + Storage + Edge Functions), and Upstash Redis for rate limiting plus embedding/response caching.
 
-**Ingestion pipeline** (first build target—no documents, no platform). A database webhook triggers an Edge Function: text extraction (historian-provided text preferred, Unstructured.io fallback for scans) → semantic chunking (Greg Kamradt method) with recursive character splitter fallback → 3072-dim embedding via `gemini-embedding-001` → full-text search indexing → entity & relationship extraction (via Gemini Flash) → graph linking (deduplicated via aliases/embeddings) → contention detection against existing publications.
+**Ingestion (Index) pipeline.** A database webhook triggers a Supabase Edge Function (`supabase/functions/ingest-document`): text extraction (historian-provided text preferred, Unstructured.io fallback for scans) → optimized recursive character splitting (800-token chunks, 150-token overlap) → 3072-dim `halfvec` embedding via `gemini-embedding-001` (`RETRIEVAL_DOCUMENT`) → PostgreSQL full-text search indexing (`tsvector`) → entity & relationship extraction (via Gemini Flash) → graph linking with chunk-level mention tracking (`kg_entity_mentions.chunk_id`) and deduplication via exact name, aliases, and embeddings → pairwise contention detection against existing publications.
 
-**RAG pipeline.** Parallel retrieval: hybrid search (pgvector + FTS) and graph-guided search (via recursive CTE traversal) → merged & ranked via Reciprocal Rank Fusion (RRF) with graph-proximity boost → cosine-similarity rerank (top 30 → top-K) → similarity gate (bypassed for strong graph signals) → context construction (Agoncillo Constraint prompt, source passages, and graph connections) → streamed response via Vercel AI SDK.
+**RAG (Query) pipeline.** Deterministic, server-orchestrated retrieval (the LLM has zero direct database access): local spam/greeting pre-filter → query embedding (`RETRIEVAL_QUERY`, Redis-cached) → parallel retrieval via `hybrid_search` (`pgvector` cosine + FTS merged with Reciprocal Rank Fusion) and topic-scoped `graph_search` (2-hop recursive CTE traversal over `kg_entities` and `kg_relationships`) → RRF merge with graph-proximity boost → noise-filtered reranking (`RERANK_MIN_COSINE_SCORE = 0.60` or dual-signal `RERANK_MIN_RRF_SCORE = 0.0165`, reserving 2 of top-8 slots for graph-connected chunks) → signal-aware Agoncillo similarity gate → context construction (Agoncillo system prompt, numbered source passages, KG entity connections, and detected contentions) → streamed response via Vercel AI SDK with citation persistence.
 
-**Role-based access.** Three roles (Reader, Verified Historian, Admin) enforced at the database layer—JWT custom claims carry the user's role, RLS policies read the claim directly. Validators cannot approve their own submissions.
+**Role-based access.** Three roles (Reader, Verified Historian, Admin) enforced at the database layer—JWT custom claims carry the user's role, and PostgreSQL RLS policies read the claim directly. Validators cannot approve their own submissions.
 
 ## 📚 What I Learned
 
 - **Architecture-first development** caught design conflicts on paper—e.g., realizing contention detection needed chunk-level granularity, not document-level—before they became expensive to fix in code.
-
-- **Hybrid retrieval + RRF** outperforms either search alone for historical text. Semantic search misses exact names/dates; keyword search misses paraphrased concepts. RRF merges both ranking signals without a trained model.
-
-- **Hard similarity gate > soft hedging.** A 0.65 threshold with a deterministic fallback ("No document, no history" + Archive Gaps logging) is more trustworthy than asking the LLM to qualify its confidence.
-
-- **Defense-in-depth constraining.** The Agoncillo Constraint works because it's enforced at every layer—system prompt, retrieval scope, similarity gate, and UI citation chips. A single-layer constraint is trivially bypassed by hallucination.
-
+- **Hybrid retrieval + RRF** outperforms either search alone for historical text. Semantic search misses exact names and dates; keyword search misses paraphrased concepts. RRF merges both ranking signals without a trained model.
+- **Empirical threshold calibration > magic numbers.** `gemini-embedding-001` cosine vectors are anisotropic: unrelated queries still score `~0.56–0.63`, while valid archive matches cluster in `~0.67–0.79`. Hardcoding `0.80` silently broke retrieval; calibrating against a live golden query set (positive + off-topic) produced clean, verifiable separation windows.
+- **Evaluation-driven RAG catches silent failures.** An automated eval harness (`eval-rag.mjs`) immediately surfaced two invisible regressions—uncalibrated thresholds and `kg_entity_mentions.chunk_id = null` from backfill causing `graph_search` to return `0` rows.
+- **Defense-in-depth constraining.** The Agoncillo Constraint works because it's enforced at every layer—server-side similarity gate, retrieval scope, system prompt, and UI citation chips. A single-layer prompt rule is easily bypassed by hallucination.
+- **Deterministic pipelines as a security boundary.** Keeping database RPCs strictly in server code rather than exposing raw DB tools to the LLM eliminates Excessive Agency risks while keeping latency and debugging predictable.
 - **RLS as authorization.** Encoding the role-based permission system into PostgreSQL RLS policies (reading JWT claims directly) means access control holds even if the application layer has a bug.
-
-- **pgvector inside Supabase** eliminated a separate vector DB from the architecture. Same PostgreSQL instance handles relational data, auth, embeddings, and full-text search.
-
+- **pgvector inside Supabase** eliminated a separate vector DB from the architecture. The same PostgreSQL instance handles relational data, auth, embeddings, full-text search, and Knowledge Graph traversal.
 - **LLM-as-judge for contradictions.** Using Gemini as a pairwise classifier during ingestion surfaces potential conflicts between historian writings for human review—imperfect, but safer than silently presenting contradictory sources as equivalent.
 
 ## 💭 How can it be improved?
 
-- Utilize Microsoft's pre-built GraphRAG framework, instead of the custom-built GraphRAG.
-- Migrate SQL-based recursive CTE graph retrieval to a native graph DB like Neo4j (locally or cloud-hosted). *(Note: See the [Neo4j Trade-offs Assessment](./ai_istifsar_neo4j_tradeoffs.md) for a detailed analysis on traversal performance versus architectural complexity).*
-- Implement Knowledge Graph RAG for dynamic connection and data points analysis within a network for a superior context-aware retrieval.
-- Add export functionality for citation chains (BibTeX, Chicago, Turabian formats).
-- Add accessibility audit (screen reader support for Citation Graph, keyboard navigation for Split-Pane).
-- Add rate limiting and abuse detection on the query endpoint.
+### RAG & Indexing Roadmap (Phase 3)
+
+- **Add a cross-encoder reranker**: Replace cosine-only re-sorting in `src/lib/ai/reranker.ts` with a dedicated cross-encoder (e.g., Cohere Rerank, Jina Reranker v2, or a Gemini Flash scoring pass with cosine fallback) so the Agoncillo gate operates on joint query-passage relevance rather than bi-encoder cosine alone.
+- **Add contextual chunk headers & summary indexing**: Prepend structured context (`Document | Author | Date | Topics`) to each chunk before embedding and FTS indexing (Anthropic Contextual Retrieval pattern), and index document/topic summaries (borrowing Microsoft GraphRAG's Global Search concept inside Postgres) to boost macro queries like *"Tell me about Philippine History."*
+- **Add conversation-aware query rewriting**: Contextualize short or referential follow-ups (e.g., *"again, tell me"*, *"what did he argue?"*) using conversation `history` in `src/app/api/chat/route.ts` before embedding.
+- **Deduplicate archive documents**: Remove duplicate published copies (e.g., `"When China Rules the World"` currently appears 3x) and enforce title/content deduplication at submission so duplicate chunks do not crowd out other scholars in top-K retrieval.
+
+### Future Scale, Security & Product Enhancements
+
+- **Evaluate Neo4j / Microsoft GraphRAG only when scale demands it**: At current scale, PostgreSQL + `pgvector` + recursive CTEs avoid dual-DB sync drift and Python microservice overhead. If graph scale grows significantly later, prefer Neo4j (with a Python worker) for live incremental uploads, or Microsoft GraphRAG only for batch/static corpora. *(See the [Neo4j Trade-offs Assessment](./ai_istifsar_neo4j_tradeoffs.md) for a detailed analysis of traversal performance versus architectural complexity.)*
+- **Harden RPC RLS for private documents**: `hybrid_search` and `graph_search` currently use `security definer` with `where d.status = 'published'`. If private or tenant-scoped documents are ever introduced, add explicit `auth.uid()` / role checks inside both SQL functions.
+- **Citation chain export**: Add export functionality for citation chains (BibTeX, Chicago, Turabian formats).
+- **Accessibility audit**: Add screen reader support for the Citation Graph and full keyboard navigation for the Split-Pane Viewer.
+- **Abuse detection**: Extend existing Upstash rate limiting with automated abuse detection on the query endpoint.
 
 ### ⚖️ Why We Chose Recursive Splitting Over Semantic Chunking
 
@@ -127,45 +130,56 @@ To run the project in your local environment, follow these steps:
 4. Set up the Supabase database:
    ```bash
    npx supabase db push         # Apply migrations (schema, RLS, indexes)
-   npx supabase db seed          # Seed approved institutions
+   npx supabase db seed         # Seed approved institutions
    ```
 5. Generate TypeScript types from the database schema:
    ```bash
-   npx supabase gen types typescript --local > types/database.ts
+   npx supabase gen types typescript --local > src/types/database.ts
    ```
 6. Run `npm run dev` to start the development server.
 7. Open [http://localhost:3000](http://localhost:3000) in your web browser to view the app.
 
 ---
 
-### 🛠️ Maintenance & Backfill Scripts
+### 🛠️ Maintenance, Repair & Evaluation Scripts
 
-The project includes standalone maintenance scripts in the `scripts/` directory for background processing, entity extraction, and database backfilling.
+The project includes standalone scripts in `scripts/` and `.agents/skills/istifsar-rag-eval/scripts/` for Knowledge Graph backfilling, data repair, and retrieval verification.
 
-#### 1. Running the Knowledge Graph Backfill Script
-If you have documents uploaded/published in your Supabase instance that lack Knowledge Graph entities and relationships (e.g. uploaded prior to the KG pipeline update), run the backfill script:
+> **Note:** Ensure `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `GOOGLE_GENERATIVE_AI_API_KEY` are present in `.env.local` before running any script below.
+
+#### 1. Knowledge Graph Backfill
+Extract entities, relationships, and chunk-linked mentions (`src/lib/ai/kg/chunkMatcher.ts`) for published documents that lack Knowledge Graph data:
 
 ```bash
 npm run kg:backfill
-```
-
-Or execute directly via `tsx`:
-```bash
+# or directly:
 npx tsx scripts/backfill-kg.ts
 ```
 
-> **Note:** Ensure `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `GOOGLE_GENERATIVE_AI_API_KEY` are present in your `.env.local` before running.
+#### 2. Repair Legacy KG Mention Chunk Links
+If any `kg_entity_mentions` rows have `chunk_id IS NULL`, run the deterministic 5-pass matcher to link excerpts back to `document_chunks` without re-running LLM extraction:
 
-#### 2. Guide for Contributors (Creating or Modifying Script Files)
-If you clone the repo and need to add or modify utility scripts in `scripts/`:
+```bash
+npx tsx scripts/repair-kg-chunk-links.ts --dry-run
+npx tsx scripts/repair-kg-chunk-links.ts
+```
 
-1. **Script Location:** Place all standalone automation or maintenance TypeScript files in the `scripts/` directory (e.g., `scripts/my-custom-script.ts`).
-2. **Environment Variable Loading:** Standalone scripts run outside Next.js runtime. Use helper logic to load `.env.local` variables or read `process.env`.
-3. **Register in `package.json`:** Add an npm shortcut under `"scripts"` in `package.json` using `npx tsx`:
+#### 3. RAG & KG Evaluation Harness
+Run before and after editing `src/lib/ai/*`, `src/lib/config/constants.ts`, ingestion code, or SQL search RPCs to verify DB/KG integrity, golden query pass/block accuracy, and `gemini-embedding-001` score calibration:
+
+```bash
+node .agents/skills/istifsar-rag-eval/scripts/eval-rag.mjs --strict
+# Fast vector/FTS-only calibration (skips Gemini Flash entity extraction):
+node .agents/skills/istifsar-rag-eval/scripts/eval-rag.mjs --skip-kg
+```
+
+#### 4. Guide for Contributors (Adding New Scripts)
+1. **Script Location:** Place standalone TypeScript maintenance scripts in `scripts/` (e.g., `scripts/my-custom-script.ts`).
+2. **Environment Variable Loading:** Standalone scripts run outside the Next.js runtime—load `.env.local` explicitly or read from `process.env`.
+3. **Register in `package.json`:** Add an npm shortcut under `"scripts"` using `npx tsx`:
    ```json
    "scripts": {
      "my-script": "npx tsx scripts/my-custom-script.ts"
    }
    ```
-4. **Execution:** Anyone who clones the repository can then run the script using either `npm run <script-name>` or `npx tsx scripts/<filename>.ts`.
-
+4. **Execution:** Run via `npm run <script-name>` or `npx tsx scripts/<filename>.ts`.

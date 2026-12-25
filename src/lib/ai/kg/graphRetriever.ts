@@ -13,6 +13,7 @@
 import { generateText } from 'ai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { MODELS } from '@/src/lib/config/models';
+import { GRAPH_ENTITY_MIN_SIMILARITY } from '@/src/lib/config/constants';
 import { embedQuery } from '@/src/lib/ingestion/embedder';
 import type { RetrievedChunk } from '../retriever';
 
@@ -95,7 +96,7 @@ async function resolveQueryEntities(
         {
           query_vector: queryVector,
           match_count: 3,
-          min_similarity: 0.7,
+          min_similarity: GRAPH_ENTITY_MIN_SIMILARITY,
         },
       );
 
@@ -135,6 +136,7 @@ export async function retrieveGraphChunks(
   options: {
     maxHops?: number;
     matchCount?: number;
+    topicTagId?: string | null;
     entityNames?: string[]; // Pre-extracted entities (skip LLM call)
   } = {},
 ): Promise<GraphRetrievedChunk[]> {
@@ -173,9 +175,7 @@ export async function retrieveGraphChunks(
 
     if (!data || data.length === 0) return [];
 
-    console.log(`[KG] Graph search returned ${data.length} chunks`);
-
-    return (data as Array<{
+    let rows = data as Array<{
       chunk_id: string;
       document_id: string;
       document_title: string;
@@ -183,7 +183,27 @@ export async function retrieveGraphChunks(
       chunk_index: number;
       content: string;
       graph_rank: number;
-    }>).map((row) => ({
+    }>;
+
+    // Enforce topic scope on graph results so KG traversal never leaks documents from other tags
+    if (options.topicTagId) {
+      const candidateDocIds = [...new Set(rows.map((r) => r.document_id))];
+      const { data: taggedDocs } = await supabase
+        .from('document_tags')
+        .select('document_id')
+        .eq('tag_id', options.topicTagId)
+        .in('document_id', candidateDocIds);
+
+      const allowedDocIds = new Set(
+        ((taggedDocs ?? []) as Array<{ document_id: string }>).map((d) => d.document_id),
+      );
+      rows = rows.filter((r) => allowedDocIds.has(r.document_id));
+      if (rows.length === 0) return [];
+    }
+
+    console.log(`[KG] Graph search returned ${rows.length} chunks`);
+
+    return rows.map((row) => ({
       chunkId: row.chunk_id,
       documentId: row.document_id,
       documentTitle: row.document_title,

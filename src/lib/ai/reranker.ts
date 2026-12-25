@@ -1,4 +1,9 @@
-import { RETRIEVAL_TOP_K, GRAPH_RESERVED_SLOTS } from '@/src/lib/config/constants';
+import {
+  RETRIEVAL_TOP_K,
+  GRAPH_RESERVED_SLOTS,
+  RERANK_MIN_COSINE_SCORE,
+  RERANK_MIN_RRF_SCORE,
+} from '@/src/lib/config/constants';
 import type { RetrievedChunk } from './retriever';
 
 /**
@@ -19,11 +24,11 @@ export function rerank(
 ): RetrievedChunk[] {
   if (chunks.length === 0) return [];
 
-  // Aggressively prune noisy chunks. Drop if cosine < 0.70 AND RRF < 0.014 (FTS didn't save it).
+  // Prune noisy chunks below the calibrated cosine floor unless saved by dual-signal RRF (vector + FTS).
   // Graph-retrieved chunks (graphRank > 0) are exempt from this filter.
   const filteredChunks = chunks.filter((c) => {
     if (c.graphRank > 0) return true;
-    return c.cosineScore >= 0.70 || c.rrfScore >= 0.014;
+    return c.cosineScore >= RERANK_MIN_COSINE_SCORE || c.rrfScore >= RERANK_MIN_RRF_SCORE;
   });
 
   if (filteredChunks.length === 0) return [];
