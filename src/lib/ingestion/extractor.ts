@@ -23,7 +23,7 @@ export type ExtractParams = {
 
 /** Extract plain text from a document stored in Supabase Storage. */
 export async function extractText(params: ExtractParams): Promise<string> {
-  const { storagePath, transcriptionPath, originalFilename, mimeType } = params;
+  const { storagePath, transcriptionPath, originalFilename } = params;
   const admin = createAdminClient();
 
   // 1. Use historian transcription when available.
@@ -59,9 +59,36 @@ export async function extractText(params: ExtractParams): Promise<string> {
     throw new Error(`Unstructured.io error ${res.status}: ${body}`);
   }
 
-  const elements = (await res.json()) as Array<{ text?: string }>;
-  return elements
-    .filter((el) => el.text?.trim())
-    .map((el) => el.text!.trim())
-    .join('\n\n');
+  const elements = (await res.json()) as Array<{
+    type?: string;
+    text?: string;
+    metadata?: { page_number?: number };
+  }>;
+  const blocks: string[] = [];
+  let lastPage: number | null = null;
+
+  for (const el of elements) {
+    const text = el.text?.trim();
+    if (!text) continue;
+
+    const pageNum =
+      typeof el.metadata?.page_number === 'number' && el.metadata.page_number > 0
+        ? el.metadata.page_number
+        : null;
+    if (pageNum !== null && pageNum !== lastPage) {
+      blocks.push(`<!-- page:${pageNum} -->`);
+      lastPage = pageNum;
+    }
+
+    const elType = (el.type ?? '').toLowerCase();
+    if (elType === 'title' || elType === 'header') {
+      blocks.push(text.startsWith('#') ? text : `## ${text}`);
+    } else if (elType === 'footer' || elType === 'pagebreak') {
+      continue;
+    } else {
+      blocks.push(text);
+    }
+  }
+
+  return blocks.join('\n\n');
 }

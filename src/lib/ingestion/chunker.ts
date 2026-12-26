@@ -25,15 +25,38 @@ import {
 
 export type Chunk = {
   content: string;
-  /** Estimated token count (chars / 4). */
+  /** Script-aware estimated token count. */
   tokenCount: number;
-  /** Page number from source; null until extraction stage provides markers. */
+  /** Page number from source; extracted from page markers when available. */
   pageNumber: number | null;
+  /** Detected Markdown section heading, if present. */
+  sectionTitle?: string | null;
 };
 
-/** 1 token ≈ 4 characters (sufficient approximation for English text). */
+/**
+ * Script-aware token estimator.
+ * Latin prose averages ~3.8 chars/token, while Arabic/CJK scripts tokenize denser (~1.5 chars/token).
+ */
 export function estimateTokens(text: string): number {
-  return Math.ceil(text.length / 4);
+  if (!text) return 0;
+  let denseChars = 0;
+  let latinChars = 0;
+
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (
+      (code >= 0x0600 && code <= 0x06ff) ||
+      (code >= 0x0750 && code <= 0x077f) ||
+      (code >= 0x4e00 && code <= 0x9fff) ||
+      (code >= 0x3040 && code <= 0x30ff)
+    ) {
+      denseChars++;
+    } else {
+      latinChars++;
+    }
+  }
+
+  return Math.ceil(latinChars / 3.8 + denseChars / 1.5);
 }
 
 // ─── Semantic chunking ──────────────────────────────────────────────────────
@@ -403,13 +426,106 @@ function recursiveSplit(
   return result;
 }
 
+const PAGE_MARKER_RE = /^\s*<!--\s*page:(\d+)\s*-->\s*$/i;
+const HEADING_RE = /^(#{1,6})\s+(.+?)\s*$/;
+const MIN_TRAILING_CHUNK_TOKENS = 60;
+
+type AnnotatedSection = {
+  sectionTitle: string | null;
+  startPage: number | null;
+  text: string;
+  pageOffsets: Array<{ offset: number; page: number }>;
+};
+
+function parseStructuredSections(rawText: string): AnnotatedSection[] {
+  const lines = rawText.replace(/\r\n/g, '\n').split('\n');
+  const sections: AnnotatedSection[] = [];
+
+  let currentSection: string | null = null;
+  let currentPage: number | null = null;
+  let bufferLines: string[] = [];
+  let bufferStartPage: number | null = null;
+  let pageOffsets: Array<{ offset: number; page: number }> = [];
+  let charOffset = 0;
+
+  const flushSection = () => {
+    const joined = bufferLines.join('\n').trim();
+    if (joined.length > 0) {
+      sections.push({
+        sectionTitle: currentSection,
+        startPage: bufferStartPage ?? currentPage,
+        text: joined,
+        pageOffsets: [...pageOffsets],
+      });
+    }
+    bufferLines = [];
+    bufferStartPage = currentPage;
+    pageOffsets = [];
+    charOffset = 0;
+  };
+
+  for (const line of lines) {
+    const pageMatch = line.match(PAGE_MARKER_RE);
+    if (pageMatch) {
+      const parsedPage = parseInt(pageMatch[1], 10);
+      if (Number.isFinite(parsedPage) && parsedPage > 0) {
+        currentPage = parsedPage;
+        if (bufferLines.length === 0) bufferStartPage = parsedPage;
+        pageOffsets.push({ offset: charOffset, page: parsedPage });
+      }
+      continue;
+    }
+
+    const headingMatch = line.match(HEADING_RE);
+    if (headingMatch) {
+      flushSection();
+      const headingText = headingMatch[2].replace(/\*+/g, '').trim();
+      currentSection = headingText.slice(0, 180) || null;
+      bufferStartPage = currentPage;
+      bufferLines.push(headingText);
+      charOffset += headingText.length + 1;
+      continue;
+    }
+
+    if (bufferLines.length === 0 && line.trim().length > 0 && bufferStartPage === null) {
+      bufferStartPage = currentPage;
+    }
+    bufferLines.push(line);
+    charOffset += line.length + 1;
+  }
+
+  flushSection();
+  return sections;
+}
+
+function resolvePageForChunk(
+  section: AnnotatedSection,
+  chunkText: string,
+  searchCursor: number,
+): { pageNumber: number | null; nextCursor: number } {
+  if (section.pageOffsets.length === 0) {
+    return { pageNumber: section.startPage, nextCursor: searchCursor };
+  }
+  const probe = chunkText.slice(0, 80);
+  const foundIdx = section.text.indexOf(probe, Math.max(0, searchCursor - 200));
+  const pos = foundIdx >= 0 ? foundIdx : searchCursor;
+
+  let page = section.startPage;
+  for (const marker of section.pageOffsets) {
+    if (marker.offset <= pos) page = marker.page;
+    else break;
+  }
+
+  return {
+    pageNumber: page,
+    nextCursor: foundIdx >= 0 ? foundIdx + Math.max(1, Math.floor(chunkText.length / 2)) : searchCursor,
+  };
+}
+
 /**
- * Recursive character splitter — fallback when semantic chunking is not
- * viable (too many sentences, or used for splitting oversized semantic chunks).
- *
- * Separator priority (highest → lowest):
- *   paragraph break → line break → sentence end → semicolon →
- *   comma → space → character
+ * Structure-aware, page-preserving recursive character splitter.
+ * Respects Markdown headings and `<!-- page:N -->` markers while keeping
+ * chunk content verbatim.
  */
 export function chunkText(
   text: string,
@@ -417,15 +533,45 @@ export function chunkText(
 ): Chunk[] {
   const chunkSize = options.chunkSize ?? CHUNK_SIZE_TOKENS;
   const overlap = options.overlap ?? CHUNK_OVERLAP_TOKENS;
-
   const separators = ['\n\n', '\n', '. ', '! ', '? ', '; ', ', ', ' ', ''];
-  const raw = recursiveSplit(text, separators, chunkSize, overlap);
 
-  return raw
-    .map((content) => ({
-      content: content.trim(),
-      tokenCount: estimateTokens(content),
-      pageNumber: null,
-    }))
-    .filter((c) => c.content.length > 0);
+  const sections = parseStructuredSections(text);
+  const output: Chunk[] = [];
+
+  for (const section of sections) {
+    const pieces = recursiveSplit(section.text, separators, chunkSize, overlap)
+      .map((c) => c.trim())
+      .filter((c) => c.length > 0);
+
+    let cursor = 0;
+    const sectionChunks: Chunk[] = [];
+
+    for (const content of pieces) {
+      const { pageNumber, nextCursor } = resolvePageForChunk(section, content, cursor);
+      cursor = nextCursor;
+      sectionChunks.push({
+        content,
+        tokenCount: estimateTokens(content),
+        pageNumber,
+        sectionTitle: section.sectionTitle,
+      });
+    }
+
+    if (sectionChunks.length >= 2) {
+      const last = sectionChunks[sectionChunks.length - 1];
+      const prev = sectionChunks[sectionChunks.length - 2];
+      if (
+        last.tokenCount < MIN_TRAILING_CHUNK_TOKENS &&
+        prev.tokenCount + last.tokenCount <= Math.ceil(chunkSize * 1.15)
+      ) {
+        prev.content = `${prev.content}\n\n${last.content}`;
+        prev.tokenCount = estimateTokens(prev.content);
+        sectionChunks.pop();
+      }
+    }
+
+    output.push(...sectionChunks);
+  }
+
+  return output;
 }

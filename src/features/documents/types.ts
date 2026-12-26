@@ -11,19 +11,23 @@
 
 import type { Database } from '@/src/types/database';
 
-/** documents row with migration-0006 columns included. */
+/** documents row with migration-0006 and migration-0024 columns included. */
 export type DocumentRow =
   Database['public']['Tables']['documents']['Row'] & {
     transcription_path: string | null;
     ingestion_status: 'queued' | 'processing' | 'done' | 'failed';
+    ingestion_stage: string | null;
     ingestion_error: string | null;
+    content_hash: string | null;
   };
 
-/** documents insert payload with migration-0006 columns included. */
+/** documents insert payload with migration-0006 and migration-0024 columns included. */
 export type DocumentInsert =
   Database['public']['Tables']['documents']['Insert'] & {
     transcription_path?: string | null;
     ingestion_status?: 'queued' | 'processing' | 'done' | 'failed';
+    ingestion_stage?: string | null;
+    content_hash?: string | null;
   };
 
 /** Webhook payload shape sent to the ingest-document Edge Function. */

@@ -1,9 +1,33 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+export type IngestionStage =
+  | 'extracting'
+  | 'chunking'
+  | 'contextualizing'
+  | 'embedding'
+  | 'indexing_kg'
+  | 'done'
+  | 'failed';
+
 export function createDbClient(url: string, key: string) {
   return createClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+}
+
+export async function setStage(
+  db: ReturnType<typeof createClient>,
+  docId: string,
+  stage: IngestionStage,
+): Promise<void> {
+  const { error } = await db
+    .from('documents')
+    .update({ ingestion_stage: stage })
+    .eq('id', docId);
+
+  if (error) {
+    console.warn(`[ingest-document] Failed to update ingestion_stage=${stage}:`, error.message);
+  }
 }
 
 export async function setStatus(
@@ -13,14 +37,23 @@ export async function setStatus(
   errorMsg?: string,
   submitterId?: string,
   currentStatus?: string,
+  stage?: IngestionStage,
 ) {
-  console.log(`[ingest-document] setStatus called: docId=${docId}, status=${status}, submitterId=${submitterId}, currentStatus=${currentStatus}`);
+  console.log(
+    `[ingest-document] setStatus: docId=${docId}, status=${status}, stage=${stage ?? 'unchanged'}`,
+  );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const updatePayload: Record<string, any> = {
     ingestion_status: status,
     ingestion_error: errorMsg ?? null,
   };
+
+  if (stage) {
+    updatePayload.ingestion_stage = stage;
+  } else if (status === 'failed') {
+    updatePayload.ingestion_stage = 'failed';
+  }
 
   if (status === 'done' && submitterId && currentStatus === 'under_review') {
     try {
@@ -33,14 +66,11 @@ export async function setStatus(
       if (profErr) {
         console.error('[ingest-document] profiles fetch error:', profErr);
       } else {
-        console.log(`[ingest-document] fetched profile role for ${submitterId}:`, profile?.role);
         const isVerified = profile?.role === 'verified_historian' || profile?.role === 'admin';
         if (isVerified) {
           updatePayload.status = 'published';
           updatePayload.published_at = new Date().toISOString();
           console.log(`[ingest-document] Auto-publishing document ${docId}`);
-        } else {
-          console.log(`[ingest-document] Submitter is not verified (role: ${profile?.role}), keeping under_review`);
         }
       }
     } catch (err) {
@@ -48,15 +78,12 @@ export async function setStatus(
     }
   }
 
-  console.log(`[ingest-document] Updating document ${docId} with payload:`, updatePayload);
   const { error: updateErr } = await db
     .from('documents')
     .update(updatePayload)
     .eq('id', docId);
 
   if (updateErr) {
-    console.error(`[ingest-document] Failed to update documents table:`, updateErr.message);
-  } else {
-    console.log(`[ingest-document] Successfully updated document status`);
+    console.error('[ingest-document] Failed to update documents table:', updateErr.message);
   }
 }

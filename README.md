@@ -44,7 +44,7 @@ Istifsar was built to solve a specific problem: LLMs answer historical questions
 
 **Stack choice.** Google Gemini for LLM and embedding operations (`gemini-2.5-flash` and `gemini-embedding-001`), Supabase as the unified data layer (PostgreSQL + `pgvector` + Recursive CTEs + Auth + Storage + Edge Functions), and Upstash Redis for rate limiting plus embedding/response caching.
 
-**Ingestion (Index) pipeline.** A database webhook triggers a Supabase Edge Function (`supabase/functions/ingest-document`): text extraction (historian-provided text preferred, Unstructured.io fallback for scans) → optimized recursive character splitting (800-token chunks, 150-token overlap) → 3072-dim `halfvec` embedding via `gemini-embedding-001` (`RETRIEVAL_DOCUMENT`) → PostgreSQL full-text search indexing (`tsvector`) → entity & relationship extraction (via Gemini Flash) → graph linking with chunk-level mention tracking (`kg_entity_mentions.chunk_id`) and deduplication via exact name, aliases, and embeddings → pairwise contention detection against existing publications.
+**Ingestion (Index) pipeline.** A database webhook triggers a Supabase Edge Function (`supabase/functions/ingest-document`): structure- and page-preserving text extraction (historian transcription preferred, Gemini 2.5 Flash Markdown with `<!-- page:N -->` markers for scans ≤18 MB, Unstructured.io element-preserving JSON fallback) → structure-aware recursive splitting (`550`-token chunks, `100`-token overlap, preserving `page_number` and `section_title`) → Anthropic-style Contextual Retrieval enrichment (structured metadata header plus batched Gemini 2.5 Flash situating summary stored in `document_chunks.context_header`, keeping `content` verbatim) → idempotent SHA-256 content-hash diffing and non-destructive upsert (`onConflict: document_id,chunk_index`) → 3072-dim `halfvec` embedding via `gemini-embedding-001` (`RETRIEVAL_DOCUMENT` with native `title` field and `RetryInfo`-aware backoff) → weighted bilingual unaccented PostgreSQL FTS (`english` + `simple`, weight A on `context_header`/`section_title`, weight B on `content`) → windowed parallel Knowledge Graph extraction (4-chunk overlapping windows, in-document deduplication, HNSW + GIN-indexed entity resolution, chunk-linked mentions) → pairwise contention detection against existing publications.
 
 **RAG (Query) pipeline.** Deterministic, server-orchestrated retrieval (the LLM has zero direct database access): local spam/greeting pre-filter → query embedding (`RETRIEVAL_QUERY`, Redis-cached) → parallel retrieval via `hybrid_search` (`pgvector` cosine + FTS merged with Reciprocal Rank Fusion) and topic-scoped `graph_search` (2-hop recursive CTE traversal over `kg_entities` and `kg_relationships`) → RRF merge with graph-proximity boost → noise-filtered reranking (`RERANK_MIN_COSINE_SCORE = 0.60` or dual-signal `RERANK_MIN_RRF_SCORE = 0.0165`, reserving 2 of top-8 slots for graph-connected chunks) → signal-aware Agoncillo similarity gate → context construction (Agoncillo system prompt, numbered source passages, KG entity connections, and detected contentions) → streamed response via Vercel AI SDK with citation persistence.
 
@@ -66,8 +66,8 @@ Istifsar was built to solve a specific problem: LLMs answer historical questions
 
 ### RAG & Indexing Roadmap (Phase 3)
 
-- **Add a cross-encoder reranker**: Replace cosine-only re-sorting in `src/lib/ai/reranker.ts` with a dedicated cross-encoder (e.g., Cohere Rerank, Jina Reranker v2, or a Gemini Flash scoring pass with cosine fallback) so the Agoncillo gate operates on joint query-passage relevance rather than bi-encoder cosine alone.
-- **Add contextual chunk headers & summary indexing**: Prepend structured context (`Document | Author | Date | Topics`) to each chunk before embedding and FTS indexing (Anthropic Contextual Retrieval pattern), and index document/topic summaries (borrowing Microsoft GraphRAG's Global Search concept inside Postgres) to boost macro queries like *"Tell me about Philippine History."*
+- **Add cross-encoder reranker**: Replace cosine-only re-sorting in `src/lib/ai/reranker.ts` with a dedicated cross-encoder (e.g., Cohere Rerank, Jina Reranker v2, or a Gemini Flash scoring pass with cosine fallback) so the Agoncillo gate operates on joint query-passage relevance rather than bi-encoder cosine alone.
+- **Finish contextual re-embedding across remaining large books & add document/topic summary indexing**: Complete remaining `content_hash IS NULL` chunks via `npm run index:reindex` and index document/topic summaries (borrowing Microsoft GraphRAG's Global Search concept inside Postgres) to boost macro queries.
 - **Add conversation-aware query rewriting**: Contextualize short or referential follow-ups (e.g., *"again, tell me"*, *"what did he argue?"*) using conversation `history` in `src/app/api/chat/route.ts` before embedding.
 - **Deduplicate archive documents**: Remove duplicate published copies (e.g., `"When China Rules the World"` currently appears 3x) and enforce title/content deduplication at submission so duplicate chunks do not crowd out other scholars in top-K retrieval.
 
@@ -164,7 +164,18 @@ npx tsx scripts/repair-kg-chunk-links.ts --dry-run
 npx tsx scripts/repair-kg-chunk-links.ts
 ```
 
-#### 3. RAG & KG Evaluation Harness
+#### 3. Contextual Corpus Re-Indexing
+Enrich existing `document_chunks` in-place (preserving chunk UUIDs, citations, and KG chunk links) with contextual headers, `content_hash`, weighted FTS, and `title`-aware `gemini-embedding-001` vectors:
+
+```bash
+npm run index:reindex -- --dry-run
+# Quota-bounded resumable run (safe for Gemini Free Tier 1,000 RPD):
+npm run index:reindex -- --max-embeds 400
+# Metadata-only FTS enrichment (zero Gemini API calls):
+npm run index:reindex -- --fts-only --metadata-only
+```
+
+#### 4. RAG & KG Evaluation Harness
 Run before and after editing `src/lib/ai/*`, `src/lib/config/constants.ts`, ingestion code, or SQL search RPCs to verify DB/KG integrity, golden query pass/block accuracy, and `gemini-embedding-001` score calibration:
 
 ```bash
@@ -173,7 +184,7 @@ node .agents/skills/istifsar-rag-eval/scripts/eval-rag.mjs --strict
 node .agents/skills/istifsar-rag-eval/scripts/eval-rag.mjs --skip-kg
 ```
 
-#### 4. Guide for Contributors (Adding New Scripts)
+#### 5. Guide for Contributors (Adding New Scripts)
 1. **Script Location:** Place standalone TypeScript maintenance scripts in `scripts/` (e.g., `scripts/my-custom-script.ts`).
 2. **Environment Variable Loading:** Standalone scripts run outside the Next.js runtime—load `.env.local` explicitly or read from `process.env`.
 3. **Register in `package.json`:** Add an npm shortcut under `"scripts"` using `npx tsx`:

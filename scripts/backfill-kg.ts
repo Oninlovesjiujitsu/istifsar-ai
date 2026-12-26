@@ -38,7 +38,7 @@ function loadEnv() {
 loadEnv();
 
 import { createClient } from '@supabase/supabase-js';
-import { extractEntitiesAndRelationships } from '../src/lib/ai/kg/extractor';
+import { extractEntitiesAndRelationshipsWindowed } from '../src/lib/ai/kg/extractor';
 import { linkToGraph, clearDocumentKG } from '../src/lib/ai/kg/linker';
 
 async function main() {
@@ -67,7 +67,7 @@ async function main() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: docs, error: fetchErr } = await (db as any)
     .from('documents')
-    .select('id, title, submitter_id, profiles!documents_submitter_id_fkey(display_name)')
+    .select('id, title, author_name, submitter_id, profiles!documents_submitter_id_fkey(display_name)')
     .eq('status', 'published');
 
   if (fetchErr) {
@@ -127,16 +127,24 @@ async function main() {
         continue;
       }
 
-      const fullText = chunks.map((c) => c.content).join('\n\n');
-      const authorName = (doc.profiles as { display_name?: string } | null)?.display_name ?? null;
+      const authorName =
+        (doc.author_name as string | null)?.replace(/[\r\n\t]+/g, ' ').trim() ||
+        (doc.profiles as { display_name?: string } | null)?.display_name ||
+        null;
 
       // Clear any prior partial KG data for clean re-extraction
       await clearDocumentKG(db, doc.id);
 
-      // Extract entities & relationships using Gemini Flash
-      console.log('    🧠 Extracting historical entities & relationships via Gemini AI...');
-      const extraction = await extractEntitiesAndRelationships(
-        fullText,
+      const chunkCandidates = chunks.map((c) => ({
+        id: c.id,
+        chunkIndex: c.chunk_index,
+        content: c.content,
+      }));
+
+      // Extract entities & relationships across full document windows (no 30k truncation)
+      console.log(`    🧠 Extracting entities & relationships across ${chunkCandidates.length} chunks via Gemini AI...`);
+      const extraction = await extractEntitiesAndRelationshipsWindowed(
+        chunkCandidates,
         doc.title,
         authorName,
       );
@@ -145,11 +153,6 @@ async function main() {
 
       // Link to graph tables (with deduplication and chunk-level mention linkage)
       console.log('    🔗 Linking entity nodes into Supabase graph tables...');
-      const chunkCandidates = chunks.map((c) => ({
-        id: c.id,
-        chunkIndex: c.chunk_index,
-        content: c.content,
-      }));
       const result = await linkToGraph(db, doc.id, extraction, chunkCandidates);
 
       console.log(

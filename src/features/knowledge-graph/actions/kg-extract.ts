@@ -7,7 +7,7 @@
 
 import { createAdminClient } from '@/src/lib/supabase/admin';
 import { createClient } from '@/src/lib/supabase/server';
-import { extractEntitiesAndRelationships } from '@/src/lib/ai/kg/extractor';
+import { extractEntitiesAndRelationshipsWindowed } from '@/src/lib/ai/kg/extractor';
 import { linkToGraph, clearDocumentKG } from '@/src/lib/ai/kg/linker';
 import { revalidatePath } from 'next/cache';
 
@@ -25,18 +25,18 @@ export async function processDocumentKGDirect(documentId: string): Promise<{
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: doc } = await (adminDb as any)
     .from('documents')
-    .select('id, title, submitter_id, profiles!documents_submitter_id_fkey(display_name)')
+    .select('id, title, author_name, submitter_id, profiles!documents_submitter_id_fkey(display_name)')
     .eq('id', documentId)
     .single();
 
   if (!doc) throw new Error(`Document ${documentId} not found`);
 
   // Retry loop: wait up to 12s for background text chunking to complete if uploading fresh document
-  let chunks: { content: string }[] | null = null;
+  let chunks: { id: string; chunk_index: number; content: string }[] | null = null;
   for (let attempt = 0; attempt < 5; attempt++) {
     const { data: fetchedChunks } = await adminDb
       .from('document_chunks')
-      .select('content')
+      .select('id, chunk_index, content')
       .eq('document_id', documentId)
       .order('chunk_index');
 
@@ -52,21 +52,29 @@ export async function processDocumentKGDirect(documentId: string): Promise<{
     throw new Error(`No text chunks found for document ${documentId}. Ensure text ingestion finishes.`);
   }
 
-  const fullText = chunks.map((c) => c.content).join('\n\n');
-  const authorName = (doc.profiles as { display_name?: string } | null)?.display_name ?? null;
+  const authorName =
+    (doc.author_name as string | null)?.replace(/[\r\n\t]+/g, ' ').trim() ||
+    (doc.profiles as { display_name?: string } | null)?.display_name ||
+    null;
 
   // Clear existing KG data for clean re-extraction
   await clearDocumentKG(adminDb, documentId);
 
-  // Extract entities and relationships via Gemini AI
-  const extraction = await extractEntitiesAndRelationships(
-    fullText,
+  const chunkCandidates = chunks.map((c) => ({
+    id: c.id,
+    chunkIndex: c.chunk_index,
+    content: c.content,
+  }));
+
+  // Extract entities and relationships across all chunk windows (no 30k truncation)
+  const extraction = await extractEntitiesAndRelationshipsWindowed(
+    chunkCandidates,
     doc.title,
     authorName,
   );
 
-  // Link to graph (with deduplication)
-  const result = await linkToGraph(adminDb, documentId, extraction);
+  // Link to graph (with deduplication and chunk-level mention linkage)
+  const result = await linkToGraph(adminDb, documentId, extraction, chunkCandidates);
   return {
     entities: result.entitiesLinked,
     relationships: result.relationshipsCreated,

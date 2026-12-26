@@ -15,9 +15,16 @@ export const RERANK_MIN_COSINE_SCORE = 0.60;
  *  A single vector-only rank-1 hit yields 1/61 ≈ 0.01639, so 0.0165 requires a dual-signal match. */
 export const RERANK_MIN_RRF_SCORE = 0.0165;
 
-export const CHUNK_SIZE_TOKENS = 800;
+export const CHUNK_SIZE_TOKENS = 550;
 
-export const CHUNK_OVERLAP_TOKENS = 150;
+export const CHUNK_OVERLAP_TOKENS = 100;
+
+/** Windowing & concurrency constants for indexing pipeline. */
+export const KG_WINDOW_CHUNKS = 4;
+export const KG_WINDOW_STRIDE = 3;
+export const KG_EXTRACTION_CONCURRENCY = 3;
+export const CONTEXT_ENRICH_BATCH_SIZE = 10;
+export const CONTEXT_ENRICH_CONCURRENCY = 4;
 
 export const RETRIEVAL_CANDIDATE_COUNT = 30;
 

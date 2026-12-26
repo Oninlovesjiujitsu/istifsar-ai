@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "kg:backfill": "npx tsx scripts/backfill-kg.ts"
+    "kg:backfill": "npx tsx scripts/backfill-kg.ts",
+    "index:reindex": "npx tsx scripts/reindex-corpus.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.52",

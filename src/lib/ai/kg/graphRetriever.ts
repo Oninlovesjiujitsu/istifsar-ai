@@ -79,15 +79,25 @@ async function resolveQueryEntities(
   // Resolve each entity name in parallel
   const results = await Promise.allSettled(
     entityNames.map(async (name) => {
-      // First try exact name match (fast, no embedding needed)
+      // First try case-insensitive exact name match (fast, no embedding needed)
       const { data: exactMatch } = await supabase
         .from('kg_entities')
         .select('id')
-        .eq('name', name)
+        .ilike('name', name)
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (exactMatch) return [exactMatch.id as string];
+
+      // Second try GIN-indexed alias match
+      const { data: aliasMatch } = await supabase
+        .from('kg_entities')
+        .select('id')
+        .contains('aliases', [name])
+        .limit(1)
+        .maybeSingle();
+
+      if (aliasMatch) return [aliasMatch.id as string];
 
       // Fall back to embedding similarity
       const queryVector = await embedQuery(name);

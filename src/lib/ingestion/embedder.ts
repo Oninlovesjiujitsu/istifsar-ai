@@ -1,8 +1,7 @@
-
 /**
  * Embedding utility for the Next.js server-side context (API routes,
- * Server Actions, RAG pipeline). The Edge Function has its own inline
- * version since it runs in a separate Deno runtime.
+ * Server Actions, RAG pipeline, and maintenance scripts). The Edge Function
+ * has its own inline Deno version in supabase/functions/ingest-document/src/embeddings.ts.
  *
  * Uses the Gemini REST API directly — no additional package required
  * beyond the existing GOOGLE_GENERATIVE_AI_API_KEY env variable.
@@ -20,46 +19,122 @@ export type EmbeddingVector = {
   vector: string;
 };
 
+export type EmbedChunkInput = {
+  chunkIndex: number;
+  content: string;
+  /** Optional document title passed natively to Gemini on RETRIEVAL_DOCUMENT requests. */
+  title?: string | null;
+};
+
+function parseRetryDelayMs(res: Response, body: string): number | null {
+  const headerVal = parseInt(res.headers.get('retry-after') ?? '', 10);
+  if (Number.isFinite(headerVal) && headerVal > 0 && headerVal <= 90) {
+    return (headerVal + 1) * 1000;
+  }
+  const jsonDelay = body.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+  if (jsonDelay) {
+    const sec = Math.ceil(parseFloat(jsonDelay[1]));
+    if (sec > 0 && sec <= 90) return (sec + 2) * 1000;
+  }
+  const msgDelay = body.match(/retry in\s+(\d+(?:\.\d+)?)s/i);
+  if (msgDelay) {
+    const sec = Math.ceil(parseFloat(msgDelay[1]));
+    if (sec > 0 && sec <= 90) return (sec + 2) * 1000;
+  }
+  return null;
+}
+
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  maxRetries = 6,
+): Promise<Response> {
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(45_000),
+      });
+
+      if (res.ok) return res;
+
+      const body = await res.text();
+      lastError = new Error(`Gemini embed error ${res.status}: ${body}`);
+
+      if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
+        // Daily quota exhaustion cannot be resolved by retrying within seconds
+        if (body.includes('PerDay')) throw lastError;
+        const suggestedMs = parseRetryDelayMs(res, body);
+        const backoffMs =
+          suggestedMs ??
+          1500 * Math.pow(2, attempt) + Math.floor(Math.random() * 400);
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+        continue;
+      }
+
+      throw lastError;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      if (lastError.message.includes('PerDay') || attempt === maxRetries) {
+        throw lastError;
+      }
+      const backoffMs = 1500 * Math.pow(2, attempt) + Math.floor(Math.random() * 400);
+      await new Promise((resolve) => setTimeout(resolve, backoffMs));
+    }
+  }
+
+  throw lastError ?? new Error('Gemini embed request failed');
+}
+
 /**
  * Embed an array of text chunks using gemini-embedding-001.
  * Returns one vector per input chunk, in the same order.
  *
- * @param chunks  Array of { chunkIndex, content } objects.
+ * @param chunks    Array of { chunkIndex, content, title? } objects.
  * @param taskType  'RETRIEVAL_DOCUMENT' for indexing, 'RETRIEVAL_QUERY'
  *                  for query-time embedding. Defaults to RETRIEVAL_DOCUMENT.
+ * @param options   Optional defaultTitle applied to all RETRIEVAL_DOCUMENT requests.
  */
 export async function embedChunks(
-  chunks: Array<{ chunkIndex: number; content: string }>,
+  chunks: EmbedChunkInput[],
   taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY' = 'RETRIEVAL_DOCUMENT',
+  options: { defaultTitle?: string | null; maxRetries?: number } = {},
 ): Promise<EmbeddingVector[]> {
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   if (!apiKey) throw new Error('GOOGLE_GENERATIVE_AI_API_KEY is not set.');
+  if (chunks.length === 0) return [];
 
   const results: EmbeddingVector[] = [];
 
   for (let i = 0; i < chunks.length; i += EMBED_BATCH_SIZE) {
-    if (i > 0) await new Promise(resolve => setTimeout(resolve, 4000));
     const batch = chunks.slice(i, i + EMBED_BATCH_SIZE);
 
-    const res = await fetch(
+    const requests = batch.map(({ content, title }) => {
+      const rawTitle = title ?? options.defaultTitle;
+      const cleanTitle = rawTitle?.replace(/[\r\n\t]+/g, ' ').trim();
+
+      const req: Record<string, unknown> = {
+        model: `models/${MODELS.embedding}`,
+        content: { parts: [{ text: content }] },
+        taskType,
+      };
+      if (taskType === 'RETRIEVAL_DOCUMENT' && cleanTitle) {
+        req.title = cleanTitle;
+      }
+      return req;
+    });
+
+    const res = await fetchWithRetry(
       `${API_BASE}/models/${MODELS.embedding}:batchEmbedContents?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          requests: batch.map(({ content }) => ({
-            model: `models/${MODELS.embedding}`,
-            content: { parts: [{ text: content }] },
-            taskType,
-          })),
-        }),
+        body: JSON.stringify({ requests }),
       },
+      options.maxRetries ?? 4,
     );
-
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`Gemini embed error ${res.status}: ${body}`);
-    }
 
     const { embeddings } = (await res.json()) as {
       embeddings: { values: number[] }[];
@@ -99,14 +174,14 @@ export async function embedSentences(
 ): Promise<number[][]> {
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   if (!apiKey) throw new Error('GOOGLE_GENERATIVE_AI_API_KEY is not set.');
+  if (sentences.length === 0) return [];
 
   const results: number[][] = [];
 
   for (let i = 0; i < sentences.length; i += EMBED_BATCH_SIZE) {
-    if (i > 0) await new Promise(resolve => setTimeout(resolve, 4000));
     const batch = sentences.slice(i, i + EMBED_BATCH_SIZE);
 
-    const res = await fetch(
+    const res = await fetchWithRetry(
       `${API_BASE}/models/${MODELS.embedding}:batchEmbedContents?key=${apiKey}`,
       {
         method: 'POST',
@@ -120,11 +195,6 @@ export async function embedSentences(
         }),
       },
     );
-
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`Gemini embed error ${res.status}: ${body}`);
-    }
 
     const { embeddings } = (await res.json()) as {
       embeddings: { values: number[] }[];
