@@ -111,7 +111,7 @@ export default function PlatformPillarsSection() {
     <section
       id="pillars"
       ref={sectionRef}
-      className="py-20 sm:py-28 px-6 bg-background scroll-mt-16"
+      className="pt-16 sm:pt-20 pb-20 sm:pb-28 px-6 bg-background scroll-mt-16"
     >
       <div className="max-w-6xl mx-auto">
         <div className="max-w-2xl mb-10 sm:mb-14">

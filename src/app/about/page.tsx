@@ -5,9 +5,9 @@ import FooterWithContact from '@/src/features/landing/components/FooterWithConta
 import AboutContent from '@/src/features/landing/components/AboutContent';
 
 export const metadata: Metadata = {
-  title: 'About & Architectural References — Istifsar AI',
+  title: 'About & RAG Architecture — Istifsar AI',
   description:
-    'The origin story and foundational RAG & GraphRAG literature behind Istifsar AI.',
+    'The origin story, RAG and GraphRAG architecture fundamentals, interactive retrieval simulation, and literature behind Istifsar AI.',
 };
 
 export default function AboutPage() {
