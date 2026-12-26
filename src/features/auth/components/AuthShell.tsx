@@ -3,7 +3,8 @@
 import { useRef } from 'react';
 import Link from 'next/link';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowLeft01Icon, QuillWrite01Icon } from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
+import IstifsarMark from '@/src/components/ui/IstifsarMark';
 import { gsap, useGSAP, GSAP_EASE, MOTION_QUERY } from '@/src/lib/gsap';
 
 const SPECIMEN_CITATIONS = [
@@ -83,13 +84,9 @@ export default function AuthShell({
           {/* Brand */}
           <Link
             href="/"
-            className="inline-flex items-center gap-2 w-fit text-foreground hover:text-primary transition-colors duration-150"
+            className="inline-flex items-center gap-2.5 w-fit text-foreground hover:text-primary transition-colors duration-150"
           >
-            <HugeiconsIcon
-              icon={QuillWrite01Icon}
-              size={18}
-              className="text-primary shrink-0"
-            />
+            <IstifsarMark size={26} />
             <span className="font-heading text-lg font-medium tracking-[-0.01em]">
               Istifsar AI
             </span>
@@ -219,9 +216,9 @@ export default function AuthShell({
           <Link
             href="/"
             data-auth-enter
-            className="mb-6 inline-flex items-center gap-2 text-foreground lg:hidden"
+            className="mb-6 inline-flex items-center gap-2.5 text-foreground lg:hidden"
           >
-            <HugeiconsIcon icon={QuillWrite01Icon} size={18} className="text-primary shrink-0" />
+            <IstifsarMark size={26} />
             <span className="font-heading text-lg font-medium tracking-[-0.01em]">
               Istifsar AI
             </span>

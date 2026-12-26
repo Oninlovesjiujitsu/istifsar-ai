@@ -2,8 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { QuillWrite01Icon } from '@hugeicons/core-free-icons';
+import IstifsarMark from '@/src/components/ui/IstifsarMark';
 import SignOutButton from '@/src/components/layout/SignOutButton';
 import ConversationVault from '@/src/features/chat/components/ConversationVault';
 import { SidebarToggle, SidebarLabel, useSidebar } from '@/src/components/layout/SidebarShell';
@@ -28,8 +27,8 @@ export default function ReaderSidebarContent({
   return (
     <>
       <div className="px-4 flex items-center justify-between">
-        <Link href="/explore" onClick={close} className="flex items-center gap-2 min-w-0">
-          <HugeiconsIcon icon={QuillWrite01Icon} size={20} className="text-primary shrink-0" />
+        <Link href="/explore" onClick={close} className="flex items-center gap-2.5 min-w-0">
+          <IstifsarMark size={24} />
           <SidebarLabel>
             <span className="text-xl font-heading text-foreground tracking-widest uppercase">
               Istifsar AI

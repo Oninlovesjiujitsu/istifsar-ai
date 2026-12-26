@@ -5,8 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/src/features/auth/hooks/use-auth';
 import SignOutButton from '@/src/components/layout/SignOutButton';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { QuillWrite01Icon } from '@hugeicons/core-free-icons';
+import IstifsarMark from '@/src/components/ui/IstifsarMark';
 import {
   gsap,
   useGSAP,
@@ -240,9 +239,10 @@ export default function LandingNavbar() {
             }}
             className="group flex items-center gap-2.5 text-foreground hover:text-primary transition-colors duration-150 shrink-0"
           >
-            <span className="w-7 h-7 rounded-md border border-border/80 bg-card/70 flex items-center justify-center text-primary group-hover:border-primary/50 transition-colors duration-150 shrink-0">
-              <HugeiconsIcon icon={QuillWrite01Icon} size={15} />
-            </span>
+            <IstifsarMark
+              size={28}
+              className="transition-transform duration-150 group-hover:scale-[1.03]"
+            />
             <span className="font-heading text-lg font-medium tracking-[-0.01em] whitespace-nowrap">
               Istifsar AI
             </span>

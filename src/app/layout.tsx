@@ -26,6 +26,19 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Istifsar AI — The Illuminated Archivist",
   description: "Explore history through verified scholarly sources. Every answer grounded in the published writings of academic historians.",
+  icons: {
+    icon: [
+      { url: '/favicon.ico' },
+      { url: '/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+    shortcut: '/favicon.ico',
+    apple: '/apple-touch-icon.png',
+  },
+  manifest: '/site.webmanifest',
+  appleWebApp: {
+    title: 'Istifsar AI',
+  },
 };
 
 export default function RootLayout({

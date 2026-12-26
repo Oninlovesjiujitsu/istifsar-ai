@@ -1,6 +1,7 @@
 import { createClient } from '@/src/lib/supabase/server';
 import Link from 'next/link';
 import SignOutButton from '@/src/components/layout/SignOutButton';
+import IstifsarMark from '@/src/components/ui/IstifsarMark';
 import { getUserRole, isVerifiedHistorian, isAdmin } from '@/src/lib/ui/role-labels';
 // import ThemePicker from '@/src/components/layout/ThemePicker';
 
@@ -32,9 +33,10 @@ export default async function Navbar() {
         {/* Brand */}
         <Link
           href="/explore"
-          className="font-bold text-lg tracking-tight hover:opacity-80 transition-opacity"
+          className="inline-flex items-center gap-2.5 font-heading font-medium text-lg tracking-[-0.01em] text-foreground hover:text-primary transition-colors"
         >
-          Istifsar
+          <IstifsarMark size={26} />
+          <span>Istifsar AI</span>
         </Link>
 
         {/* Nav links — hidden on small screens */}

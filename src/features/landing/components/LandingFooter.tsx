@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { QuillWrite01Icon } from '@hugeicons/core-free-icons';
+import IstifsarMark from '@/src/components/ui/IstifsarMark';
 import ArchiveBookshelfSilhouette from '@/src/components/layout/ArchiveBookshelfSilhouette';
 
 export default function LandingFooter({
@@ -20,9 +19,9 @@ export default function LandingFooter({
           <div className="col-span-2 md:col-span-3 lg:col-span-5 flex flex-col items-start">
             <Link
               href="/"
-              className="flex items-center gap-2 text-foreground hover:text-primary transition-colors duration-150 mb-4"
+              className="flex items-center gap-2.5 text-foreground hover:text-primary transition-colors duration-150 mb-4"
             >
-              <HugeiconsIcon icon={QuillWrite01Icon} size={18} className="text-primary shrink-0" />
+              <IstifsarMark size={24} />
               <span className="font-heading text-lg font-medium tracking-[-0.01em]">
                 Istifsar AI
               </span>
